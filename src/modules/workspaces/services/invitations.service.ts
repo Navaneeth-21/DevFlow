@@ -9,8 +9,9 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-import { Prisma, WorkspaceRole } from '../../../../generated/prisma/client.js';
+import { WorkspaceRole } from '../../../../generated/prisma/client.js';
 import { PaginationDto } from '../../../common/dto/pagination.dto.js';
+import { isUniqueViolation } from '../../../common/utils/unique-violation.js';
 import { PrismaService } from '../../../database/prisma/prisma.service.js';
 import { AuthenticatedUser } from '../../auth/interfaces/authenticated-user.interface.js';
 import { CreateInvitationDto } from '../dto/create-invitation.dto.js';
@@ -91,10 +92,7 @@ export class InvitationsService {
         inviteUrl: this.buildInviteUrl(token),
       };
     } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
+      if (isUniqueViolation(error)) {
         throw new ConflictException(
           'This person was just invited. Please try again',
         );

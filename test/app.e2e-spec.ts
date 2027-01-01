@@ -1,33 +1,20 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
-import type { App } from 'supertest/types.js';
-import { AppModule } from './../src/app.module.js';
+import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
 
-describe('HealthController (e2e)', () => {
-  let app: INestApplication;
+import { TestApp } from './support/test-app.js';
 
-  beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
+describe('Health (e2e)', () => {
+  let app: TestApp;
 
-    app = moduleFixture.createNestApplication();
-    await app.init();
+  beforeAll(async () => {
+    app = await TestApp.start();
   });
 
-  it('/health (GET)', () => {
-    // Nest's generic HTTP server type is incompatible with Supertest's App type.
-    return request(app.getHttpServer() as unknown as App)
-      .get('/health')
-      .expect(200)
-      .expect({
-        status: 'ok',
-        database: 'connected',
-      });
-  });
+  afterAll(() => app.stop());
 
-  afterEach(async () => {
-    await app.close();
+  it('reports a working API and database', async () => {
+    await expect(app.request('GET', '/health')).resolves.toEqual({
+      status: 200,
+      body: { status: 'ok', database: 'connected' },
+    });
   });
 });

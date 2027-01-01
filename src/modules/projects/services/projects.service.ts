@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { rejectDuplicates } from '../../../common/utils/unique-violation.js';
 import { PrismaService } from '../../../database/prisma/prisma.service.js';
 
 import { CreateProjectDto } from '../dto/create-project.dto.js';
@@ -13,6 +14,11 @@ import { ListProjectsDto } from '../dto/list-projects.dto.js';
 @Injectable()
 export class ProjectsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private readonly nameInUse = () =>
+    new ConflictException(
+      'A project with this name already exists in the workspace',
+    );
 
   private parseDate(value?: string | null): Date | null | undefined {
     if (value === undefined) {
@@ -67,50 +73,49 @@ export class ProjectsService {
       throw new NotFoundException('Workspace not found');
     }
 
-    const existingProject = await this.prisma.project.findUnique({
+    const existingProject = await this.prisma.project.findFirst({
       where: {
-        workspaceId_name: {
-          workspaceId,
-          name,
-        },
+        workspaceId,
+        name,
+        deletedAt: null,
       },
       select: {
         id: true,
-        deletedAt: true,
       },
     });
 
-    if (existingProject && existingProject.deletedAt === null) {
-      throw new ConflictException(
-        'A project with this name already exists in the workspace',
-      );
+    if (existingProject) {
+      throw this.nameInUse();
     }
 
-    const project = await this.prisma.project.create({
-      data: {
-        workspaceId,
-        createdById,
-        name,
-        description: dto.description?.trim() || null,
-        status: dto.status,
-        startDate: this.parseDate(dto.startDate),
-        endDate: this.parseDate(dto.endDate),
-      },
-      select: {
-        id: true,
-        workspaceId: true,
-        createdById: true,
-        name: true,
-        description: true,
-        status: true,
-        startDate: true,
-        endDate: true,
-        archivedAt: true,
-        deletedAt: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
+    const project = await rejectDuplicates(
+      this.prisma.project.create({
+        data: {
+          workspaceId,
+          createdById,
+          name,
+          description: dto.description?.trim() || null,
+          status: dto.status,
+          startDate: this.parseDate(dto.startDate),
+          endDate: this.parseDate(dto.endDate),
+        },
+        select: {
+          id: true,
+          workspaceId: true,
+          createdById: true,
+          name: true,
+          description: true,
+          status: true,
+          startDate: true,
+          endDate: true,
+          archivedAt: true,
+          deletedAt: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      }),
+      this.nameInUse,
+    );
 
     return {
       project,
@@ -313,32 +318,33 @@ export class ProjectsService {
       });
 
       if (duplicate) {
-        throw new ConflictException(
-          'A project with this name already exists in the workspace',
-        );
+        throw this.nameInUse();
       }
     }
 
-    const project = await this.prisma.project.update({
-      where: {
-        id: projectId,
-      },
-      data,
-      select: {
-        id: true,
-        workspaceId: true,
-        createdById: true,
-        name: true,
-        description: true,
-        status: true,
-        startDate: true,
-        endDate: true,
-        archivedAt: true,
-        deletedAt: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
+    const project = await rejectDuplicates(
+      this.prisma.project.update({
+        where: {
+          id: projectId,
+        },
+        data,
+        select: {
+          id: true,
+          workspaceId: true,
+          createdById: true,
+          name: true,
+          description: true,
+          status: true,
+          startDate: true,
+          endDate: true,
+          archivedAt: true,
+          deletedAt: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      }),
+      this.nameInUse,
+    );
 
     return {
       project,

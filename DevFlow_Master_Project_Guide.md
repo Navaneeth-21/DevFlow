@@ -458,7 +458,8 @@ backend/
 ├── DevFlow_Master_Project_Guide.md
 ├── src/
 │   ├── common/
-│   │   └── dto/           # shared pagination DTO
+│   │   ├── dto/           # shared pagination DTO
+│   │   └── utils/
 │   ├── database/
 │   │   └── prisma/
 │   ├── modules/
@@ -475,8 +476,11 @@ backend/
 │   │   ├── knowledge/
 │   │   └── health/
 │   ├── app.module.ts      # also validates environment variables
+│   ├── app.setup.ts       # settings shared by main.ts and the tests
 │   └── main.ts
 └── test/                  # end-to-end tests
+    ├── setup/             # prepares the test database
+    └── support/           # test app, users, and sample workspace
 ```
 
 A typical feature module:
@@ -1519,6 +1523,21 @@ whether routes return 200.
 -   Transaction and relational-integrity tests
 -   Dashboard/analytics calculation tests
 
+**Running the tests:**
+
+-   `npm test` runs the unit tests. No database is needed.
+-   `npm run test:e2e` runs the real application against a separate
+    database called `devflow_test`. It is created and migrated
+    automatically on a local PostgreSQL server.
+-   Everything in the test database is deleted before each run. The setup
+    refuses any database whose name does not end in `_test`. Set
+    `TEST_DATABASE_URL` to use another one, for example on a build
+    server.
+-   `workspace-access.e2e-spec.ts` reads the list of routes from the API
+    description, so new routes are checked for sign-in and workspace
+    access automatically. A new route that needs a body must be added to
+    its `validBody()` list.
+
 ### 19.2 Frontend tests
 
 -   Component behavior
@@ -1570,8 +1589,8 @@ Status was checked against the code on 2 January 2027.
 | Phase | Name | Status |
 |---|---|---|
 | 0 | Foundation | Done |
-| 1 | Users and workspaces | **Current phase** |
-| 2 | Teams and projects | Mostly built |
+| 1 | Users and workspaces | Done |
+| 2 | Teams and projects | **Current phase**, mostly built |
 | 3 | Tasks, milestones, and history | Partly built |
 | 4 | Comments and notifications | Comments built |
 | 5 | Dashboard and analytics | Workspace level built |
@@ -1608,11 +1627,12 @@ authentication is tested. **Met.**
 -   [x] **New:** Replace the account-wide status endpoint with removal
     from the workspace
 -   [x] **New:** Change password, which logs out other sessions
--   [ ] Allow the slug of a deleted workspace to be reused
--   [ ] Tests for roles and cross-workspace access
+-   [x] Allow the slug of a deleted workspace to be reused
+-   [x] Tests for roles and cross-workspace access
 
 **Exit criteria:** Two people can work in the same workspace with
 different roles, and nobody can reach a workspace they do not belong to.
+**Met.**
 
 ### Phase 2 --- Teams and projects
 
@@ -1622,7 +1642,8 @@ different roles, and nobody can reach a workspace they do not belong to.
 -   [ ] **New:** Project lead, the person responsible for the outcome
 -   [x] Clean up team membership and assignments when someone leaves the
     workspace
--   [ ] Tests for project and team permissions
+-   [ ] Clear error when two people create the same team name at once
+-   [ ] Extend the permission tests to the new project and team rules
 
 **Exit criteria:** A workspace can organize people into teams, and every
 project shows who owns it.
@@ -1845,6 +1866,8 @@ JWT_REFRESH_EXPIRES_IN
 JWT_REFRESH_COOKIE_NAME
 ```
 
+`TEST_DATABASE_URL` is optional and used only by the end-to-end tests.
+
 These match `backend/.env.example` and are validated at startup in
 `app.module.ts`. Both JWT secrets need at least 32 characters. Never
 commit real values.
@@ -1920,8 +1943,8 @@ modules.
 Last checked against the code: **2 January 2027**. Update this section
 with every code change.
 
-**Current phase: Phase 1, users and workspaces.** The checklist is in
-section 20.
+**Current phase: Phase 2, teams and projects.** Phases 0 and 1 are done.
+The checklist is in section 20.
 
 ### 25.1 Status by area
 
@@ -1930,7 +1953,7 @@ section 20.
 | Project structure, Prisma 7, PostgreSQL | Done |
 | Authentication | Done: login, refresh-token rotation, logout, logout from all sessions, change password |
 | Users and profile | Done |
-| Workspaces | Mostly done: invitations and member management work; deleted slugs cannot be reused |
+| Workspaces | Done, including invitations, members, and ownership transfer |
 | Teams | Done, with paginated lists |
 | Projects | Done, including archive and restore; not linked to teams |
 | Tasks and dependencies | Done; only direct dependency loops are blocked |
@@ -1942,7 +1965,7 @@ section 20.
 | Knowledge hub | Done: basic create, read, update, delete; no search |
 | Search, filter, sort | Tasks support all three; projects filter by status |
 | API documentation | Swagger UI at `/docs`; few request and response details yet |
-| Automated tests | Started: 39 unit tests and 1 end-to-end health test |
+| Automated tests | 39 unit tests and 21 end-to-end tests, covering sign-in, workspace access, roles, and membership |
 | Task activity history | Not started |
 | Notifications | Not started |
 | Signature features | Not started |
@@ -1957,17 +1980,21 @@ section 20.
 
 1.  Longer task dependency loops, such as A → B → C → A, are not
     detected.
-2.  The workspace slug check also looks at deleted workspaces, so their
-    slugs may not be reusable.
-3.  Decision log and knowledge lists are not paginated.
-4.  Member workload in analytics counts a task due today as overdue.
-5.  Only the author can edit or delete a decision log, so nobody can
+2.  Decision log and knowledge lists are not paginated.
+3.  Member workload in analytics counts a task due today as overdue.
+4.  Only the author can edit or delete a decision log, so nobody can
     once the author has left the workspace.
 
 ### 25.3 Recent changes
 
 **2 January 2027**
 
+-   **Phase 1 completed.**
+-   Phase 1: the slug of a deleted workspace can be used again. Creating
+    a project that reuses a deleted project's name no longer causes a
+    server error when the name is also taken by a live project.
+-   Phase 1: added permanent tests for workspace access, roles, and
+    membership, running on a separate `devflow_test` database.
 -   Phase 1: added change password. It cancels every session and keeps
     the current device signed in with a new one.
 -   Phase 1: removed the endpoint that let a workspace admin switch off a
@@ -2005,12 +2032,18 @@ section 20.
 
 ## 26. Recommended immediate next steps
 
-Finish Phase 1 in this order:
+Finish Phase 2 in this order:
 
-1.  Slug reuse after a workspace is deleted.
-2.  Role and cross-workspace access tests.
+1.  Project lead: each project has one responsible workspace member. It
+    starts as the person who created the project. If the lead leaves the
+    workspace, the project shows that it needs a new one.
+2.  Link projects to teams. A project can have several teams, and a team
+    can have several projects.
+3.  Filter the project list by team and by lead.
+4.  Clear error for duplicate team names created at the same moment.
+5.  Extend the end-to-end tests to the new rules.
 
-Then check the Phase 1 exit criteria and move to Phase 2.
+Then check the Phase 2 exit criteria and move to Phase 3.
 
 ------------------------------------------------------------------------
 

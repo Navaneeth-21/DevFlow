@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { rejectDuplicates } from '../../../common/utils/unique-violation.js';
 import { PrismaService } from '../../../database/prisma/prisma.service.js';
 
 import { CreateWorkspaceDto } from '../dto/create-workspace.dto.js';
@@ -20,34 +21,37 @@ export class WorkspacesService {
 
     const slug = dto.slug?.trim().toLowerCase() ?? this.generateSlug(name);
 
-    const existingWorkspace = await this.prisma.workspace.findUnique({
-      where: { slug },
+    const existingWorkspace = await this.prisma.workspace.findFirst({
+      where: { slug, deletedAt: null },
       select: { id: true },
     });
 
     if (existingWorkspace) {
-      throw new ConflictException('Workspace slug is already in use');
+      throw this.slugInUse();
     }
 
-    const result = await this.prisma.$transaction(async (tx) => {
-      const workspace = await tx.workspace.create({
-        data: {
-          name,
-          description: dto.description?.trim() || null,
-          slug,
-        },
-      });
+    const result = await rejectDuplicates(
+      this.prisma.$transaction(async (tx) => {
+        const workspace = await tx.workspace.create({
+          data: {
+            name,
+            description: dto.description?.trim() || null,
+            slug,
+          },
+        });
 
-      await tx.workspaceMember.create({
-        data: {
-          workspaceId: workspace.id,
-          userId,
-          role: WorkspaceRole.OWNER,
-        },
-      });
+        await tx.workspaceMember.create({
+          data: {
+            workspaceId: workspace.id,
+            userId,
+            role: WorkspaceRole.OWNER,
+          },
+        });
 
-      return workspace;
-    });
+        return workspace;
+      }),
+      this.slugInUse,
+    );
 
     return {
       workspace: result,
@@ -153,6 +157,7 @@ export class WorkspacesService {
       const existing = await this.prisma.workspace.findFirst({
         where: {
           slug,
+          deletedAt: null,
           id: {
             not: workspaceId,
           },
@@ -163,26 +168,29 @@ export class WorkspacesService {
       });
 
       if (existing) {
-        throw new ConflictException('Workspace slug is already in use');
+        throw this.slugInUse();
       }
 
       data.slug = slug;
     }
 
-    const updated = await this.prisma.workspace.update({
-      where: {
-        id: workspaceId,
-      },
-      data,
-      select: {
-        id: true,
-        name: true,
-        description: true,
-        slug: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
+    const updated = await rejectDuplicates(
+      this.prisma.workspace.update({
+        where: {
+          id: workspaceId,
+        },
+        data,
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          slug: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      }),
+      this.slugInUse,
+    );
 
     return {
       workspace: updated,
@@ -217,6 +225,9 @@ export class WorkspacesService {
       message: 'Workspace deleted successfully',
     };
   }
+
+  private readonly slugInUse = () =>
+    new ConflictException('Workspace slug is already in use');
 
   private generateSlug(name: string): string {
     const slug = name
