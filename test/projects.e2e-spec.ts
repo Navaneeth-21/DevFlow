@@ -158,6 +158,13 @@ describe('Projects (e2e)', () => {
     });
   });
 
+  it('refuses dates that do not exist', async () => {
+    const { id } = await create();
+
+    expect((await update(id, { endDate: '2027-02-30' })).status).toBe(400);
+    expect((await update(id, { endDate: '2027-02-28' })).status).toBe(200);
+  });
+
   describe('list', () => {
     it('filters by team and by lead', async () => {
       const team = await createTeam('Backend');

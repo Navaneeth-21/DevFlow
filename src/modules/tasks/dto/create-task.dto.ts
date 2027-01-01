@@ -1,5 +1,4 @@
 import {
-  IsDateString,
   IsDecimal,
   IsInt,
   IsOptional,
@@ -10,6 +9,8 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+
+import { IsCalendarDate } from '../../../common/validators/is-calendar-date.js';
 
 import {
   TaskPriority,
@@ -48,7 +49,7 @@ export class CreateTaskDto {
   progress?: number;
 
   @IsOptional()
-  @IsDateString()
+  @IsCalendarDate()
   dueDate?: string;
 
   @IsOptional()

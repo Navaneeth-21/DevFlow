@@ -23,7 +23,8 @@ describe('MembersService', () => {
     Mock
   >;
   let teamMembers: Record<'deleteMany', Mock>;
-  let tasks: Record<'updateMany', Mock>;
+  let tasks: Record<'updateManyAndReturn', Mock>;
+  let activities: Record<'createMany', Mock>;
   let projects: Record<'updateMany', Mock>;
   let invitations: Record<'updateMany', Mock>;
   let service: MembersService;
@@ -45,7 +46,8 @@ describe('MembersService', () => {
       deleteMany: mockResolving({ count: 1 }),
     };
     teamMembers = { deleteMany: mockResolving({ count: 1 }) };
-    tasks = { updateMany: mockResolving({ count: 1 }) };
+    tasks = { updateManyAndReturn: mockResolving([{ id: 'task-id' }]) };
+    activities = { createMany: mockResolving({ count: 1 }) };
     projects = { updateMany: mockResolving({ count: 1 }) };
     invitations = { updateMany: mockResolving({ count: 1 }) };
 
@@ -53,6 +55,7 @@ describe('MembersService', () => {
       workspaceMember: members,
       teamMember: teamMembers,
       task: tasks,
+      taskActivity: activities,
       project: projects,
       workspaceInvitation: invitations,
       $transaction: (run: (tx: unknown) => Promise<unknown>) => run(prisma),
@@ -98,13 +101,25 @@ describe('MembersService', () => {
     expect(teamMembers.deleteMany).toHaveBeenCalledWith({
       where: { userId: member.userId, team: { workspaceId: WORKSPACE } },
     });
-    expect(tasks.updateMany).toHaveBeenCalledWith({
+    expect(tasks.updateManyAndReturn).toHaveBeenCalledWith({
       where: {
         assigneeId: member.userId,
         status: { not: 'DONE' },
         project: { workspaceId: WORKSPACE },
       },
       data: { assigneeId: null },
+      select: { id: true },
+    });
+    expect(activities.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          taskId: 'task-id',
+          actorId: member.userId,
+          type: 'UPDATED',
+          field: 'assignee',
+          oldValue: member.userId,
+        },
+      ],
     });
     expect(projects.updateMany).toHaveBeenCalledWith({
       where: { workspaceId: WORKSPACE, leadId: member.userId },
@@ -129,7 +144,7 @@ describe('MembersService', () => {
     await expect(service.leave(WORKSPACE, member)).rejects.toBeInstanceOf(
       ConflictException,
     );
-    expect(tasks.updateMany).not.toHaveBeenCalled();
+    expect(tasks.updateManyAndReturn).not.toHaveBeenCalled();
   });
 
   it('reports people who are not members', async () => {

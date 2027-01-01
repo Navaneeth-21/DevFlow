@@ -5,7 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { Prisma, WorkspaceRole } from '../../../../generated/prisma/client.js';
+import {
+  Prisma,
+  TaskActivityType,
+  WorkspaceRole,
+} from '../../../../generated/prisma/client.js';
 import { PaginationDto } from '../../../common/dto/pagination.dto.js';
 import { PrismaService } from '../../../database/prisma/prisma.service.js';
 import type { WorkspaceMembership } from '../interfaces/workspace-member-request.interface.js';
@@ -113,7 +117,7 @@ export class MembersService {
       throw new ForbiddenException('Only workspace owners can remove admins');
     }
 
-    await this.endMembership(workspaceId, userId, target.role);
+    await this.endMembership(workspaceId, userId, target.role, actor.userId);
 
     return { message: 'Member removed successfully' };
   }
@@ -125,7 +129,12 @@ export class MembersService {
       );
     }
 
-    await this.endMembership(workspaceId, actor.userId, actor.role);
+    await this.endMembership(
+      workspaceId,
+      actor.userId,
+      actor.role,
+      actor.userId,
+    );
 
     return { message: 'You have left the workspace' };
   }
@@ -199,6 +208,7 @@ export class MembersService {
     workspaceId: string,
     userId: string,
     role: WorkspaceRole,
+    actorId: string,
   ) {
     await this.prisma.$transaction(async (tx) => {
       const removed = await tx.workspaceMember.deleteMany({
@@ -211,13 +221,24 @@ export class MembersService {
         where: { userId, team: { workspaceId } },
       });
 
-      await tx.task.updateMany({
+      const unassigned = await tx.task.updateManyAndReturn({
         where: {
           assigneeId: userId,
           status: { not: 'DONE' },
           project: { workspaceId },
         },
         data: { assigneeId: null },
+        select: { id: true },
+      });
+
+      await tx.taskActivity.createMany({
+        data: unassigned.map(({ id }) => ({
+          taskId: id,
+          actorId,
+          type: TaskActivityType.UPDATED,
+          field: 'assignee',
+          oldValue: userId,
+        })),
       });
 
       // Projects without a lead show that they need a new one.

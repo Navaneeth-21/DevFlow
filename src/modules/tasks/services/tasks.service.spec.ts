@@ -16,7 +16,7 @@ describe('TasksService', () => {
             successor: { projectId: 'project-id', deletedAt: null },
           }),
         ),
-        delete: jest.fn(),
+        deleteMany: jest.fn(),
       },
     };
     const service = new TasksService(prisma as never);
@@ -27,10 +27,11 @@ describe('TasksService', () => {
         'project-id',
         'predecessor-id',
         'successor-id',
+        'user-id',
       ),
     ).rejects.toBeInstanceOf(NotFoundException);
 
-    expect(prisma.taskDependency.delete).not.toHaveBeenCalled();
+    expect(prisma.taskDependency.deleteMany).not.toHaveBeenCalled();
   });
 
   it('filters dependencies to active tasks in the project', async () => {

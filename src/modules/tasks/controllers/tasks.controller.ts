@@ -12,6 +12,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
+import { PaginationDto } from '../../../common/dto/pagination.dto.js';
+
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
 
 import { WorkspaceAccessGuard } from '../../workspaces/guards/workspace-access.guard.js';
@@ -23,6 +25,7 @@ import { UpdateTaskDto } from '../dto/update-task.dto.js';
 import { TaskQueryDto } from '../dto/task-query.dto.js';
 import { CreateTaskDependencyDto } from '../dto/create-task-dependency.dto.js';
 
+import { TaskActivityService } from '../services/task-activity.service.js';
 import { TasksService } from '../services/tasks.service.js';
 
 interface AuthenticatedRequest {
@@ -34,7 +37,10 @@ interface AuthenticatedRequest {
 @Controller('workspaces/:workspaceId/projects/:projectId/tasks')
 @UseGuards(JwtAuthGuard, WorkspaceAccessGuard)
 export class TasksController {
-  constructor(private readonly tasksService: TasksService) {}
+  constructor(
+    private readonly tasksService: TasksService,
+    private readonly taskActivityService: TaskActivityService,
+  ) {}
 
   @Post()
   create(
@@ -76,9 +82,16 @@ export class TasksController {
     @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
     @Param('projectId', new ParseUUIDPipe()) projectId: string,
     @Param('taskId', new ParseUUIDPipe()) taskId: string,
+    @Req() request: AuthenticatedRequest,
     @Body() dto: UpdateTaskDto,
   ) {
-    return this.tasksService.update(workspaceId, projectId, taskId, dto);
+    return this.tasksService.update(
+      workspaceId,
+      projectId,
+      taskId,
+      request.user.userId,
+      dto,
+    );
   }
 
   @Delete(':taskId')
@@ -87,8 +100,23 @@ export class TasksController {
     @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
     @Param('projectId', new ParseUUIDPipe()) projectId: string,
     @Param('taskId', new ParseUUIDPipe()) taskId: string,
+    @Req() request: AuthenticatedRequest,
   ) {
-    return this.tasksService.remove(workspaceId, projectId, taskId);
+    return this.tasksService.remove(
+      workspaceId,
+      projectId,
+      taskId,
+      request.user.userId,
+    );
+  }
+
+  @Get(':taskId/activity')
+  @UseGuards(TaskAccessGuard)
+  getActivity(
+    @Param('taskId', new ParseUUIDPipe()) taskId: string,
+    @Query() query: PaginationDto,
+  ) {
+    return this.taskActivityService.findAll(taskId, query);
   }
 
   @Post(':taskId/dependencies')
@@ -97,9 +125,16 @@ export class TasksController {
     @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
     @Param('projectId', new ParseUUIDPipe()) projectId: string,
     @Param('taskId', new ParseUUIDPipe()) taskId: string,
+    @Req() request: AuthenticatedRequest,
     @Body() dto: CreateTaskDependencyDto,
   ) {
-    return this.tasksService.addDependency(workspaceId, projectId, taskId, dto);
+    return this.tasksService.addDependency(
+      workspaceId,
+      projectId,
+      taskId,
+      request.user.userId,
+      dto,
+    );
   }
 
   @Get(':taskId/dependencies')
@@ -120,12 +155,14 @@ export class TasksController {
     @Param('taskId', new ParseUUIDPipe()) taskId: string,
     @Param('predecessorId', new ParseUUIDPipe())
     predecessorId: string,
+    @Req() request: AuthenticatedRequest,
   ) {
     return this.tasksService.removeDependency(
       workspaceId,
       projectId,
       predecessorId,
       taskId,
+      request.user.userId,
     );
   }
 }

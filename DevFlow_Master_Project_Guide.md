@@ -669,7 +669,7 @@ The domain currently includes or anticipates:
 -   Task
 -   Milestone (planned, Phase 3)
 -   WorkspaceInvitation
--   TaskActivity, the task change history (planned, Phase 3)
+-   TaskActivity, the task change history
 -   Notification (planned, Phase 4)
 -   DecisionLink, connecting decisions to work (planned, Phase 7)
 -   Task relationship/dependency
@@ -694,6 +694,7 @@ erDiagram
     PROJECT ||--o{ MILESTONE : contains
     TASK }o--o| MILESTONE : belongs_to
     TASK ||--o{ COMMENT : has
+    TASK ||--o{ TASK_ACTIVITY : records
     USER ||--o{ COMMENT : writes
     TASK }o--o{ TASK : depends_on
     WORKSPACE ||--o{ DECISION_LOG : records
@@ -903,6 +904,9 @@ Swagger at `/docs` lists every live route.
                                                                  according to domain
                                                                  policy
 
+  GET                     `/tasks/:taskId/activity`              Task history, newest
+                                                                 first, paginated
+
   POST                    `/tasks/:taskId/comments`              Create comment
 
   GET                     `/tasks/:taskId/comments`              Paginated comment list
@@ -1074,6 +1078,30 @@ Responsibilities:
 Task status transitions and dependency semantics should be explicit. Do
 not silently allow invalid transitions or dependency cycles if the
 chosen domain rules prohibit them.
+
+**History rules:**
+
+-   Every change to a task is recorded with the person and the time:
+    creating and deleting it, adding and removing dependencies, and each
+    changed field with its old and new value.
+-   The change and its history are saved together, so neither can exist
+    without the other. Values that stay the same are not recorded.
+-   Tasks that become unassigned because someone left or was removed are
+    recorded too.
+-   For a description, the history says only that it changed, not the
+    text. Comments are not part of the history.
+-   Any workspace member can read the history. Nobody can edit it.
+-   Code that changes tasks in a new place must also write to
+    `TaskActivity`.
+
+**Due date rules:**
+
+-   Setting the first due date needs no reason. Moving or removing one
+    that was already set needs a `dueDateReason`: `SCOPE_GREW`,
+    `BLOCKED`, `UNDERESTIMATED`, `PRIORITIES_CHANGED`, or `OTHER`.
+-   `dueDateNote` adds an explanation. It is optional, except for
+    `OTHER`.
+-   A reason sent without moving a date is ignored.
 
 ### 13.6 Comments
 
@@ -1286,7 +1314,8 @@ substitute for release approval or automated quality gates.
 -   Show the original date, the current date, and the number of moves.
 -   Show common reasons per project, never a ranking of people.
 
-Record this from Phase 3. Past changes cannot be recovered later.
+The changes and their reasons are recorded since Phase 3 (section 13.5).
+The view itself comes in Phase 7.
 
 ### 14.11 What-If Preview
 
@@ -1670,8 +1699,8 @@ project shows who owns it. **Met.**
 -   [ ] Detect dependency loops of any length
 -   [ ] Agreed status changes, and progress that matches the status
 -   [ ] **New:** Mark a task as blocked, with a reason
--   [ ] **New:** Task activity history: who changed what, and when
--   [ ] **New:** Reason required when a due date moves (section 14.10)
+-   [x] **New:** Task activity history: who changed what, and when
+-   [x] **New:** Reason required when a due date moves (section 14.10)
 
 The history must come before Phase 7. Risk, health, Promise History, and
 the Catch-Up Brief all depend on it.
@@ -1978,8 +2007,8 @@ are done. The checklist is in section 20.
 | Knowledge hub | Done: basic create, read, update, delete; no search |
 | Search, filter, sort | Tasks support all three; projects filter by status, team, and lead |
 | API documentation | Swagger UI at `/docs`; few request and response details yet |
-| Automated tests | 39 unit tests and 32 end-to-end tests, covering sign-in, workspace access, roles, membership, and projects |
-| Task activity history | Not started |
+| Automated tests | 39 unit tests and 51 end-to-end tests, covering sign-in, workspace access, roles, membership, projects, and task history |
+| Task activity history | Done, including reasons for moved due dates |
 | Notifications | Not started |
 | Signature features | Not started |
 | Redis | Not started |
@@ -2002,6 +2031,15 @@ are done. The checklist is in section 20.
 
 **2 January 2027**
 
+-   Phase 3: added the task history and required reasons for moved due
+    dates, with the `add_task_activity` migration. The history of
+    existing tasks starts with who created them; earlier changes were
+    never recorded.
+-   Phase 3: tasks and projects refuse dates that do not exist. 30
+    February used to be saved as 2 March.
+-   Phase 3: clearing a required task field, such as the title, or adding
+    the same dependency twice at once, gives a clear error instead of a
+    server error.
 -   **Phase 2 completed.**
 -   Phase 2: added a lead and linked teams to projects, with filters for
     both and the `add_project_lead_and_teams` migration. Existing
@@ -2051,17 +2089,13 @@ are done. The checklist is in section 20.
 
 ## 26. Recommended immediate next steps
 
-Build Phase 3 in this order:
+Task history and due date reasons are done. Finish Phase 3 in this order:
 
-1.  Task activity history: record who changed what, and when. It comes
-    first so that every later change in this phase is recorded.
-2.  Due date reasons: moving a due date that was already set requires a
-    reason (section 14.10).
-3.  Blocked tasks: mark a task as blocked with a reason, and clear it
+1.  Blocked tasks: mark a task as blocked with a reason, and clear it
     when the work can continue.
-4.  Status and progress rules, so a finished task is always at 100%.
-5.  Milestones.
-6.  Detect dependency loops of any length.
+2.  Status and progress rules, so a finished task is always at 100%.
+3.  Milestones.
+4.  Detect dependency loops of any length.
 
 Then check the Phase 3 exit criteria and move to Phase 4.
 

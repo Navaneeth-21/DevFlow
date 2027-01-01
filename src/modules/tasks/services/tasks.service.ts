@@ -1,16 +1,24 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 
+import {
+  DueDateReason,
+  Prisma,
+  TaskActivityType,
+} from '../../../../generated/prisma/client.js';
+import { rejectDuplicates } from '../../../common/utils/unique-violation.js';
 import { PrismaService } from '../../../database/prisma/prisma.service.js';
 
 import { CreateTaskDto } from '../dto/create-task.dto.js';
 import { UpdateTaskDto } from '../dto/update-task.dto.js';
 import { SortOrder, TaskQueryDto } from '../dto/task-query.dto.js';
 import { CreateTaskDependencyDto } from '../dto/create-task-dependency.dto.js';
+import { getTaskChanges, TaskChange } from '../utils/task-changes.js';
 
 @Injectable()
 export class TasksService {
@@ -54,6 +62,12 @@ export class TasksService {
               },
             }
           : undefined,
+        activities: {
+          create: {
+            type: TaskActivityType.CREATED,
+            actorId: userId,
+          },
+        },
       },
       select: this.taskSelect,
     });
@@ -159,24 +173,10 @@ export class TasksService {
     workspaceId: string,
     projectId: string,
     taskId: string,
+    userId: string,
     dto: UpdateTaskDto,
   ) {
     await this.validateProject(workspaceId, projectId);
-
-    const existingTask = await this.prisma.task.findFirst({
-      where: {
-        id: taskId,
-        projectId,
-        deletedAt: null,
-      },
-      select: {
-        id: true,
-      },
-    });
-
-    if (!existingTask) {
-      throw new NotFoundException('Task not found');
-    }
 
     if (dto.assigneeId) {
       await this.validateWorkspaceMember(workspaceId, dto.assigneeId);
@@ -216,44 +216,69 @@ export class TasksService {
       }),
     };
 
-    const task = await this.prisma.task.update({
-      where: {
-        id: taskId,
-      },
-      data,
-      select: this.taskSelect,
-    });
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockTask(tx, projectId, taskId);
 
-    return {
-      task,
-    };
+      const before = await tx.task.findUniqueOrThrow({
+        where: {
+          id: taskId,
+        },
+        select: this.taskSelect,
+      });
+
+      const task = await tx.task.update({
+        where: {
+          id: taskId,
+        },
+        data,
+        select: this.taskSelect,
+      });
+
+      const changes = getTaskChanges(before, task);
+      const createdAt = new Date();
+
+      await tx.taskActivity.createMany({
+        data: changes.map((change) => ({
+          taskId,
+          actorId: userId,
+          type: TaskActivityType.UPDATED,
+          ...change,
+          ...this.explainDueDateMove(change, dto),
+          createdAt,
+        })),
+      });
+
+      return {
+        task,
+      };
+    });
   }
 
-  async remove(workspaceId: string, projectId: string, taskId: string) {
+  async remove(
+    workspaceId: string,
+    projectId: string,
+    taskId: string,
+    userId: string,
+  ) {
     await this.validateProject(workspaceId, projectId);
 
-    const task = await this.prisma.task.findFirst({
-      where: {
-        id: taskId,
-        projectId,
-        deletedAt: null,
-      },
-      select: {
-        id: true,
-      },
-    });
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockTask(tx, projectId, taskId);
 
-    if (!task) {
-      throw new NotFoundException('Task not found');
-    }
-
-    await this.prisma.task.update({
-      where: {
-        id: taskId,
-      },
-      data: {
-        deletedAt: new Date(),
-      },
+      await tx.task.update({
+        where: {
+          id: taskId,
+        },
+        data: {
+          deletedAt: new Date(),
+          activities: {
+            create: {
+              type: TaskActivityType.DELETED,
+              actorId: userId,
+            },
+          },
+        },
+      });
     });
 
     return {
@@ -265,6 +290,7 @@ export class TasksService {
     workspaceId: string,
     projectId: string,
     successorId: string,
+    userId: string,
     dto: CreateTaskDependencyDto,
   ) {
     await this.validateProject(workspaceId, projectId);
@@ -318,17 +344,30 @@ export class TasksService {
       throw new ConflictException('Dependency already exists');
     }
 
-    const dependency = await this.prisma.taskDependency.create({
-      data: {
-        predecessorId: dto.predecessorId,
-        successorId,
-      },
-      select: {
-        predecessorId: true,
-        successorId: true,
-        createdAt: true,
-      },
-    });
+    const [dependency] = await rejectDuplicates(
+      this.prisma.$transaction([
+        this.prisma.taskDependency.create({
+          data: {
+            predecessorId: dto.predecessorId,
+            successorId,
+          },
+          select: {
+            predecessorId: true,
+            successorId: true,
+            createdAt: true,
+          },
+        }),
+        this.prisma.taskActivity.create({
+          data: {
+            taskId: successorId,
+            actorId: userId,
+            type: TaskActivityType.DEPENDENCY_ADDED,
+            newValue: dto.predecessorId,
+          },
+        }),
+      ]),
+      () => new ConflictException('Dependency already exists'),
+    );
 
     return {
       dependency,
@@ -340,6 +379,7 @@ export class TasksService {
     projectId: string,
     predecessorId: string,
     successorId: string,
+    userId: string,
   ) {
     await this.validateProject(workspaceId, projectId);
 
@@ -376,13 +416,27 @@ export class TasksService {
       throw new NotFoundException('Dependency not found');
     }
 
-    await this.prisma.taskDependency.delete({
-      where: {
-        predecessorId_successorId: {
+    await this.prisma.$transaction(async (tx) => {
+      const removed = await tx.taskDependency.deleteMany({
+        where: {
           predecessorId,
           successorId,
         },
-      },
+      });
+
+      // Someone else removed it in the meantime, and that is in the history.
+      if (removed.count === 0) {
+        throw new NotFoundException('Dependency not found');
+      }
+
+      await tx.taskActivity.create({
+        data: {
+          taskId: successorId,
+          actorId: userId,
+          type: TaskActivityType.DEPENDENCY_REMOVED,
+          oldValue: predecessorId,
+        },
+      });
     });
 
     return {
@@ -456,6 +510,53 @@ export class TasksService {
       predecessors,
       successors,
     };
+  }
+
+  /**
+   * Makes other changes to the task wait until this one is saved, so the
+   * history always shows the value that was really replaced.
+   */
+  private async lockTask(
+    tx: Prisma.TransactionClient,
+    projectId: string,
+    taskId: string,
+  ) {
+    const locked = await tx.$queryRaw<unknown[]>`
+      SELECT 1 FROM "Task"
+      WHERE "id" = ${taskId}::uuid
+        AND "projectId" = ${projectId}::uuid
+        AND "deletedAt" IS NULL
+      FOR UPDATE`;
+
+    if (locked.length === 0) {
+      throw new NotFoundException('Task not found');
+    }
+  }
+
+  /** Moving or removing a due date needs a reason. Setting the first does not. */
+  private explainDueDateMove(
+    { field, oldValue }: TaskChange,
+    { dueDateReason, dueDateNote }: UpdateTaskDto,
+  ) {
+    if (field !== 'dueDate' || oldValue === null) {
+      return {};
+    }
+
+    if (!dueDateReason) {
+      throw new BadRequestException(
+        'Give a reason (dueDateReason) when changing a due date that was already set',
+      );
+    }
+
+    const note = dueDateNote?.trim() || null;
+
+    if (dueDateReason === DueDateReason.OTHER && !note) {
+      throw new BadRequestException(
+        'Add a note (dueDateNote) when the reason is OTHER',
+      );
+    }
+
+    return { dueDateReason, note };
   }
 
   private async validateProject(workspaceId: string, projectId: string) {

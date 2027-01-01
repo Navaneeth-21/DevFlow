@@ -52,6 +52,22 @@ enum TaskPriority {
   CRITICAL
 }
 
+enum TaskActivityType {
+  CREATED
+  UPDATED
+  DELETED
+  DEPENDENCY_ADDED
+  DEPENDENCY_REMOVED
+}
+
+enum DueDateReason {
+  SCOPE_GREW
+  BLOCKED
+  UNDERESTIMATED
+  PRIORITIES_CHANGED
+  OTHER
+}
+
 /**
  * |--------------------------------------------------------------------------
  * | User
@@ -86,6 +102,8 @@ model User {
 
   assignedTasks Task[] @relation("TaskAssignee")
   createdTasks  Task[] @relation("TaskCreator")
+
+  taskActivities TaskActivity[]
 
   comments Comment[]
 
@@ -325,7 +343,8 @@ model Task {
   assignee  User?   @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
   createdBy User    @relation("TaskCreator", fields: [createdById], references: [id], onDelete: Restrict)
 
-  comments Comment[]
+  comments   Comment[]
+  activities TaskActivity[]
 
   dependenciesFrom TaskDependency[] @relation("TaskDependenciesFrom")
   dependenciesTo   TaskDependency[] @relation("TaskDependenciesTo")
@@ -358,6 +377,40 @@ model TaskDependency {
 
   @@id([predecessorId, successorId])
   @@index([successorId])
+}
+
+/**
+ * |--------------------------------------------------------------------------
+ * | Task Activity
+ * |--------------------------------------------------------------------------
+ */
+
+// The history of a task. Rows are only added, never changed.
+model TaskActivity {
+  id String @id @default(uuid()) @db.Uuid
+
+  taskId  String @db.Uuid
+  actorId String @db.Uuid
+
+  type TaskActivityType
+
+  // For UPDATED: one row for each field that changed. People and tasks are
+  // stored as IDs, and dates as YYYY-MM-DD.
+  field    String?
+  oldValue String?
+  newValue String?
+
+  // Why a due date moved.
+  dueDateReason DueDateReason?
+  note          String?
+
+  createdAt DateTime @default(now())
+
+  task  Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  actor User @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([taskId, createdAt])
+  @@index([actorId])
 }
 
 /**

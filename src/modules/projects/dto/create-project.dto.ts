@@ -2,7 +2,6 @@ import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
-  IsDateString,
   IsEnum,
   IsOptional,
   IsString,
@@ -11,6 +10,8 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
+
+import { IsCalendarDate } from '../../../common/validators/is-calendar-date.js';
 
 import { ProjectStatus } from '../../../../generated/prisma/client.js';
 
@@ -30,11 +31,11 @@ export class CreateProjectDto {
   status?: ProjectStatus;
 
   @IsOptional()
-  @IsDateString()
+  @IsCalendarDate()
   startDate?: string;
 
   @IsOptional()
-  @IsDateString()
+  @IsCalendarDate()
   endDate?: string;
 
   /** Must be a workspace member. Defaults to the person creating the project. */
