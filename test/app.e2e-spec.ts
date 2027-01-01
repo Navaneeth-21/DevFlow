@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { App } from 'supertest/types';
+import type { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 
 describe('HealthController (e2e)', () => {
@@ -18,7 +18,6 @@ describe('HealthController (e2e)', () => {
 
   it('/health (GET)', () => {
     // Nest's generic HTTP server type is incompatible with Supertest's App type.
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
     return request(app.getHttpServer() as unknown as App)
       .get('/health')
       .expect(200)

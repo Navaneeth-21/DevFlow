@@ -4,8 +4,12 @@ import { TeamsService } from './teams.service.js';
 
 describe('TeamsService', () => {
   it('paginates teams and returns navigation metadata', async () => {
-    const findMany = jest.fn(() => Promise.resolve([{ id: 'team-id' }]));
-    const count = jest.fn(() => Promise.resolve(5));
+    const findMany = jest.fn<(args: unknown) => Promise<{ id: string }[]>>(() =>
+      Promise.resolve([{ id: 'team-id' }]),
+    );
+    const count = jest.fn<(args: unknown) => Promise<number>>(() =>
+      Promise.resolve(5),
+    );
     const prisma = {
       $transaction: jest.fn((operations: Promise<unknown>[]) =>
         Promise.all(operations),
