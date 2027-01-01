@@ -449,7 +449,8 @@ export class AuthService {
     const apiPrefix = this.configService.getOrThrow<string>('API_PREFIX');
     const apiVersion = this.configService.getOrThrow<string>('API_VERSION');
 
-    return `/${apiPrefix.replace(/^\/+|\/+$/g, '')}/${apiVersion.replace(/^\/+|\/+$/g, '')}/auth`;
+    // Nest's URI versioning adds the "v", so the cookie path must include it.
+    return `/${apiPrefix.replace(/^\/+|\/+$/g, '')}/v${apiVersion.replace(/^\/+|\/+$/g, '')}/auth`;
   }
 
   private parseDuration(duration: string): number {

@@ -1773,7 +1773,7 @@ with every code change.
 | Knowledge hub | Done: basic create, read, update, delete; no search |
 | Search, filter, sort | Tasks support all three; projects filter by status |
 | API documentation | Swagger UI at `/docs`; few request and response details yet |
-| Automated tests | Started: 12 unit tests and 1 end-to-end health test |
+| Automated tests | Started: 14 unit tests and 1 end-to-end health test |
 | Redis | Not started |
 | Health, risk, and readiness scores | Not started |
 | Task dependency graph | API data exists; no graph view |
@@ -1792,17 +1792,15 @@ with every code change.
 4.  The workspace slug check also looks at deleted workspaces, so their
     slugs may not be reusable.
 5.  Decision log and knowledge lists are not paginated.
-6.  The refresh cookie is set for `/api/1/auth`, but the routes are at
-    `/api/v1/auth`. Browsers will not send the cookie, so session refresh
-    fails and logout does not revoke the session. The path is built in
-    `getAuthCookiePath()` in `auth.service.ts`.
-7.  `npm run test:watch` and `npm run test:cov` do not turn on Jest's ES
-    module support, which the tests need.
 
 ### 25.3 Recent changes
 
 **2 January 2027**
 
+-   Fixed the refresh cookie path to match the real auth routes
+    (`/api/v1/auth`), so sessions can be refreshed and logout revokes
+    them. Added tests that cover login, refresh, and logout.
+-   Fixed the `test:watch`, `test:cov`, and `test:debug` scripts.
 -   Fixed `npm run start:prod` to run `dist/src/main`, where the build
     puts the app.
 -   Fixed `npm run test:e2e` by turning on Jest's ES module support.
@@ -1823,21 +1821,20 @@ with every code change.
 
 ## 26. Recommended immediate next steps
 
-1.  Fix the refresh cookie path so sessions can be refreshed and revoked.
-2.  Build workspace invitations and member management.
-3.  Limit the user status endpoint to workspace access instead of the
+1.  Build workspace invitations and member management.
+2.  Limit the user status endpoint to workspace access instead of the
     whole account.
-4.  Detect dependency loops of any length.
-5.  Paginate decision logs and knowledge articles, and settle on one
+3.  Detect dependency loops of any length.
+4.  Paginate decision logs and knowledge articles, and settle on one
     list response shape.
-6.  Add tests for authentication, workspace isolation, roles, and
-    dashboard and analytics numbers.
-7.  Decide whether milestones, project-team links, and project
+5.  Add tests for workspace isolation, roles, and dashboard and
+    analytics numbers, and extend the authentication tests.
+6.  Decide whether milestones, project-team links, and project
     dashboards are needed for the first release.
-8.  Finish backend hardening, including rate limiting on login and
+7.  Finish backend hardening, including rate limiting on login and
     registration.
-9.  Build the frontend feature by feature against the stable API.
-10. Add Redis and the scoring features once real usage data exists.
+8.  Build the frontend feature by feature against the stable API.
+9.  Add Redis and the scoring features once real usage data exists.
 
 ------------------------------------------------------------------------
 
