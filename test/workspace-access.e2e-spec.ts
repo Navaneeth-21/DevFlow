@@ -175,7 +175,7 @@ describe('Workspace access (e2e)', () => {
     expect(await readEverything()).toEqual(before);
   });
 
-  it('refuses people and tasks from another workspace in a body', async () => {
+  it('refuses people, tasks and teams from another workspace in a body', async () => {
     const base = `/workspaces/${fixture.workspaceId}`;
     const tasks = `${base}/projects/${fixture.projectId}/tasks`;
     const foreign = await createWorkspaceFixture(
@@ -199,6 +199,25 @@ describe('Workspace access (e2e)', () => {
         403,
       ],
       ['POST', `${base}/transfer-ownership`, { userId: outsider.id }, 404],
+      ['POST', `${base}/projects`, { name: 'New', leadId: outsider.id }, 403],
+      [
+        'POST',
+        `${base}/projects`,
+        { name: 'New', teamIds: [fixture.teamId, foreign.teamId] },
+        404,
+      ],
+      [
+        'PATCH',
+        `${base}/projects/${fixture.projectId}`,
+        { leadId: outsider.id },
+        403,
+      ],
+      [
+        'PATCH',
+        `${base}/projects/${fixture.projectId}`,
+        { teamIds: [foreign.teamId] },
+        404,
+      ],
     ];
 
     for (const [method, path, body, expected] of attempts) {

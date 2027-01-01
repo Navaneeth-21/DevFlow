@@ -220,6 +220,12 @@ export class MembersService {
         data: { assigneeId: null },
       });
 
+      // Projects without a lead show that they need a new one.
+      await tx.project.updateMany({
+        where: { workspaceId, leadId: userId },
+        data: { leadId: null },
+      });
+
       await this.cancelInvitations(tx, workspaceId, userId);
     });
   }

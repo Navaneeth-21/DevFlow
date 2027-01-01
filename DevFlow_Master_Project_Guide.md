@@ -1046,6 +1046,19 @@ Responsibilities:
 -   Provide project task listing and summary information
 -   Enforce workspace access on every route
 
+**Lead and team rules:**
+
+-   Every project has a lead: the workspace member responsible for its
+    outcome. It is the person who created the project unless another
+    member is chosen with `leadId`.
+-   Owners and admins can change the lead but not clear it. When the lead
+    leaves the workspace, `lead` becomes empty, which means the project
+    needs a new one.
+-   Being the lead gives no extra permissions for now.
+-   A project can have several teams, and a team several projects.
+    Sending `teamIds` replaces the whole list; leaving it out keeps it.
+-   The project list can be filtered with `teamId` and `leadId`.
+
 ### 13.5 Tasks and milestones
 
 Responsibilities:
@@ -1590,8 +1603,8 @@ Status was checked against the code on 2 January 2027.
 |---|---|---|
 | 0 | Foundation | Done |
 | 1 | Users and workspaces | Done |
-| 2 | Teams and projects | **Current phase**, mostly built |
-| 3 | Tasks, milestones, and history | Partly built |
+| 2 | Teams and projects | Done |
+| 3 | Tasks, milestones, and history | **Current phase**, partly built |
 | 4 | Comments and notifications | Comments built |
 | 5 | Dashboard and analytics | Workspace level built |
 | 6 | Lists, search, and performance | Partly built |
@@ -1638,15 +1651,15 @@ different roles, and nobody can reach a workspace they do not belong to.
 
 -   [x] Teams and team membership
 -   [x] Projects, including archive and restore
--   [ ] Link projects to teams
--   [ ] **New:** Project lead, the person responsible for the outcome
+-   [x] Link projects to teams
+-   [x] **New:** Project lead, the person responsible for the outcome
 -   [x] Clean up team membership and assignments when someone leaves the
     workspace
--   [ ] Clear error when two people create the same team name at once
--   [ ] Extend the permission tests to the new project and team rules
+-   [x] Clear error when two people create the same team name at once
+-   [x] Extend the permission tests to the new project and team rules
 
 **Exit criteria:** A workspace can organize people into teams, and every
-project shows who owns it.
+project shows who owns it. **Met.**
 
 ### Phase 3 --- Tasks, milestones, and history
 
@@ -1943,8 +1956,8 @@ modules.
 Last checked against the code: **2 January 2027**. Update this section
 with every code change.
 
-**Current phase: Phase 2, teams and projects.** Phases 0 and 1 are done.
-The checklist is in section 20.
+**Current phase: Phase 3, tasks, milestones, and history.** Phases 0 to 2
+are done. The checklist is in section 20.
 
 ### 25.1 Status by area
 
@@ -1955,7 +1968,7 @@ The checklist is in section 20.
 | Users and profile | Done |
 | Workspaces | Done, including invitations, members, and ownership transfer |
 | Teams | Done, with paginated lists |
-| Projects | Done, including archive and restore; not linked to teams |
+| Projects | Done, including lead, linked teams, archive, and restore |
 | Tasks and dependencies | Done; only direct dependency loops are blocked |
 | Milestones | Not started |
 | Comments | Done |
@@ -1963,9 +1976,9 @@ The checklist is in section 20.
 | Analytics | Done for workspaces, including member workload; no project analytics |
 | Decision log | Done: basic create, read, update, delete |
 | Knowledge hub | Done: basic create, read, update, delete; no search |
-| Search, filter, sort | Tasks support all three; projects filter by status |
+| Search, filter, sort | Tasks support all three; projects filter by status, team, and lead |
 | API documentation | Swagger UI at `/docs`; few request and response details yet |
-| Automated tests | 39 unit tests and 21 end-to-end tests, covering sign-in, workspace access, roles, and membership |
+| Automated tests | 39 unit tests and 32 end-to-end tests, covering sign-in, workspace access, roles, membership, and projects |
 | Task activity history | Not started |
 | Notifications | Not started |
 | Signature features | Not started |
@@ -1989,6 +2002,12 @@ The checklist is in section 20.
 
 **2 January 2027**
 
+-   **Phase 2 completed.**
+-   Phase 2: added a lead and linked teams to projects, with filters for
+    both and the `add_project_lead_and_teams` migration. Existing
+    projects are led by the person who created them.
+-   Phase 2: project task counts no longer include deleted tasks, and
+    duplicate team names created at the same moment give a clear error.
 -   **Phase 1 completed.**
 -   Phase 1: the slug of a deleted workspace can be used again. Creating
     a project that reuses a deleted project's name no longer causes a
@@ -2032,18 +2051,19 @@ The checklist is in section 20.
 
 ## 26. Recommended immediate next steps
 
-Finish Phase 2 in this order:
+Build Phase 3 in this order:
 
-1.  Project lead: each project has one responsible workspace member. It
-    starts as the person who created the project. If the lead leaves the
-    workspace, the project shows that it needs a new one.
-2.  Link projects to teams. A project can have several teams, and a team
-    can have several projects.
-3.  Filter the project list by team and by lead.
-4.  Clear error for duplicate team names created at the same moment.
-5.  Extend the end-to-end tests to the new rules.
+1.  Task activity history: record who changed what, and when. It comes
+    first so that every later change in this phase is recorded.
+2.  Due date reasons: moving a due date that was already set requires a
+    reason (section 14.10).
+3.  Blocked tasks: mark a task as blocked with a reason, and clear it
+    when the work can continue.
+4.  Status and progress rules, so a finished task is always at 100%.
+5.  Milestones.
+6.  Detect dependency loops of any length.
 
-Then check the Phase 2 exit criteria and move to Phase 3.
+Then check the Phase 3 exit criteria and move to Phase 4.
 
 ------------------------------------------------------------------------
 

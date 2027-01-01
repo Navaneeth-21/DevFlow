@@ -1,10 +1,15 @@
 import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
   IsDateString,
   IsEnum,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 
 import { ProjectStatus } from '../../../../generated/prisma/client.js';
@@ -31,4 +36,17 @@ export class CreateProjectDto {
   @IsOptional()
   @IsDateString()
   endDate?: string;
+
+  /** Must be a workspace member. Defaults to the person creating the project. */
+  @ValidateIf((_dto, value) => value !== undefined)
+  @IsUUID()
+  leadId?: string;
+
+  /** Teams from the same workspace. Defaults to none. */
+  @ValidateIf((_dto, value) => value !== undefined)
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  teamIds?: string[];
 }

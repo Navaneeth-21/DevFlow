@@ -24,6 +24,7 @@ describe('MembersService', () => {
   >;
   let teamMembers: Record<'deleteMany', Mock>;
   let tasks: Record<'updateMany', Mock>;
+  let projects: Record<'updateMany', Mock>;
   let invitations: Record<'updateMany', Mock>;
   let service: MembersService;
 
@@ -45,12 +46,14 @@ describe('MembersService', () => {
     };
     teamMembers = { deleteMany: mockResolving({ count: 1 }) };
     tasks = { updateMany: mockResolving({ count: 1 }) };
+    projects = { updateMany: mockResolving({ count: 1 }) };
     invitations = { updateMany: mockResolving({ count: 1 }) };
 
     const prisma = {
       workspaceMember: members,
       teamMember: teamMembers,
       task: tasks,
+      project: projects,
       workspaceInvitation: invitations,
       $transaction: (run: (tx: unknown) => Promise<unknown>) => run(prisma),
     };
@@ -89,7 +92,7 @@ describe('MembersService', () => {
     expect(members.deleteMany).toHaveBeenCalledTimes(1);
   });
 
-  it('cleans up teams, unfinished tasks and invitations on leaving', async () => {
+  it('cleans up everything that depends on the membership on leaving', async () => {
     await service.leave(WORKSPACE, member);
 
     expect(teamMembers.deleteMany).toHaveBeenCalledWith({
@@ -102,6 +105,10 @@ describe('MembersService', () => {
         project: { workspaceId: WORKSPACE },
       },
       data: { assigneeId: null },
+    });
+    expect(projects.updateMany).toHaveBeenCalledWith({
+      where: { workspaceId: WORKSPACE, leadId: member.userId },
+      data: { leadId: null },
     });
     expect(invitations.updateMany).toHaveBeenCalledTimes(1);
   });

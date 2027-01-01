@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -10,6 +11,48 @@ import { PrismaService } from '../../../database/prisma/prisma.service.js';
 import { CreateProjectDto } from '../dto/create-project.dto.js';
 import { UpdateProjectDto } from '../dto/update-project.dto.js';
 import { ListProjectsDto } from '../dto/list-projects.dto.js';
+
+const projectSelect = {
+  id: true,
+  workspaceId: true,
+  createdById: true,
+  name: true,
+  description: true,
+  status: true,
+  startDate: true,
+  endDate: true,
+  archivedAt: true,
+  deletedAt: true,
+  createdAt: true,
+  updatedAt: true,
+  lead: {
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      avatarUrl: true,
+    },
+  },
+  teams: {
+    select: {
+      id: true,
+      name: true,
+    },
+    orderBy: {
+      name: 'asc',
+    },
+  },
+} as const;
+
+const activeTaskCount = {
+  select: {
+    tasks: {
+      where: {
+        deletedAt: null,
+      },
+    },
+  },
+} as const;
 
 @Injectable()
 export class ProjectsService {
@@ -88,31 +131,28 @@ export class ProjectsService {
       throw this.nameInUse();
     }
 
+    const leadId = dto.leadId ?? createdById;
+    const teamIds = dto.teamIds ?? [];
+
+    await this.validateLead(workspaceId, leadId);
+    await this.validateTeams(workspaceId, teamIds);
+
     const project = await rejectDuplicates(
       this.prisma.project.create({
         data: {
           workspaceId,
           createdById,
+          leadId,
+          teams: {
+            connect: teamIds.map((id) => ({ id })),
+          },
           name,
           description: dto.description?.trim() || null,
           status: dto.status,
           startDate: this.parseDate(dto.startDate),
           endDate: this.parseDate(dto.endDate),
         },
-        select: {
-          id: true,
-          workspaceId: true,
-          createdById: true,
-          name: true,
-          description: true,
-          status: true,
-          startDate: true,
-          endDate: true,
-          archivedAt: true,
-          deletedAt: true,
-          createdAt: true,
-          updatedAt: true,
-        },
+        select: projectSelect,
       }),
       this.nameInUse,
     );
@@ -138,6 +178,8 @@ export class ProjectsService {
             status: dto.status,
           }
         : {}),
+      ...(dto.leadId && { leadId: dto.leadId }),
+      ...(dto.teamId && { teams: { some: { id: dto.teamId } } }),
       ...(includeArchived
         ? {}
         : {
@@ -154,22 +196,8 @@ export class ProjectsService {
           createdAt: 'desc',
         },
         select: {
-          id: true,
-          workspaceId: true,
-          createdById: true,
-          name: true,
-          description: true,
-          status: true,
-          startDate: true,
-          endDate: true,
-          archivedAt: true,
-          createdAt: true,
-          updatedAt: true,
-          _count: {
-            select: {
-              tasks: true,
-            },
-          },
+          ...projectSelect,
+          _count: activeTaskCount,
         },
       }),
 
@@ -197,17 +225,7 @@ export class ProjectsService {
         deletedAt: null,
       },
       select: {
-        id: true,
-        workspaceId: true,
-        createdById: true,
-        name: true,
-        description: true,
-        status: true,
-        startDate: true,
-        endDate: true,
-        archivedAt: true,
-        createdAt: true,
-        updatedAt: true,
+        ...projectSelect,
         createdBy: {
           select: {
             id: true,
@@ -217,11 +235,7 @@ export class ProjectsService {
             avatarUrl: true,
           },
         },
-        _count: {
-          select: {
-            tasks: true,
-          },
-        },
+        _count: activeTaskCount,
       },
     });
 
@@ -300,7 +314,21 @@ export class ProjectsService {
             endDate: this.parseDate(dto.endDate),
           }
         : {}),
+
+      ...(dto.leadId !== undefined && { leadId: dto.leadId }),
+
+      ...(dto.teamIds !== undefined && {
+        teams: { set: dto.teamIds.map((id) => ({ id })) },
+      }),
     };
+
+    if (dto.leadId !== undefined) {
+      await this.validateLead(workspaceId, dto.leadId);
+    }
+
+    if (dto.teamIds !== undefined) {
+      await this.validateTeams(workspaceId, dto.teamIds);
+    }
 
     if (dto.name !== undefined) {
       const duplicate = await this.prisma.project.findFirst({
@@ -328,20 +356,7 @@ export class ProjectsService {
           id: projectId,
         },
         data,
-        select: {
-          id: true,
-          workspaceId: true,
-          createdById: true,
-          name: true,
-          description: true,
-          status: true,
-          startDate: true,
-          endDate: true,
-          archivedAt: true,
-          deletedAt: true,
-          createdAt: true,
-          updatedAt: true,
-        },
+        select: projectSelect,
       }),
       this.nameInUse,
     );
@@ -459,5 +474,34 @@ export class ProjectsService {
     return {
       message: 'Project deleted successfully',
     };
+  }
+
+  private async validateLead(workspaceId: string, userId: string) {
+    const membership = await this.prisma.workspaceMember.findUnique({
+      where: { workspaceId_userId: { workspaceId, userId } },
+      select: { userId: true },
+    });
+
+    if (!membership) {
+      throw new ForbiddenException(
+        'The project lead must belong to the workspace',
+      );
+    }
+  }
+
+  private async validateTeams(workspaceId: string, teamIds: string[]) {
+    if (teamIds.length === 0) {
+      return;
+    }
+
+    const found = await this.prisma.team.count({
+      where: { workspaceId, id: { in: teamIds } },
+    });
+
+    if (found !== teamIds.length) {
+      throw new NotFoundException(
+        'One or more teams were not found in this workspace',
+      );
+    }
   }
 }

@@ -3,6 +3,7 @@ import {
   IsEnum,
   IsInt,
   IsOptional,
+  IsUUID,
   Max,
   Min,
 } from 'class-validator';
@@ -31,4 +32,12 @@ export class ListProjectsDto {
   @IsOptional()
   @IsBooleanString()
   includeArchived?: string;
+
+  @IsOptional()
+  @IsUUID()
+  teamId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  leadId?: string;
 }

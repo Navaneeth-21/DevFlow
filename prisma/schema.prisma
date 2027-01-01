@@ -82,6 +82,7 @@ model User {
   teamMemberships      TeamMember[]
 
   createdProjects Project[] @relation("ProjectCreator")
+  ledProjects     Project[] @relation("ProjectLead")
 
   assignedTasks Task[] @relation("TaskAssignee")
   createdTasks  Task[] @relation("TaskCreator")
@@ -219,6 +220,7 @@ model Team {
 
   workspace Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   members   TeamMember[]
+  projects  Project[]
 
   @@unique([workspaceId, name])
   @@index([workspaceId])
@@ -258,6 +260,9 @@ model Project {
   workspaceId String @db.Uuid
   createdById String @db.Uuid
 
+  // Responsible for the outcome. Empty when the lead has left the workspace.
+  leadId String? @db.Uuid
+
   name        String
   description String?
 
@@ -274,13 +279,16 @@ model Project {
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   createdBy User      @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  lead      User?     @relation("ProjectLead", fields: [leadId], references: [id], onDelete: SetNull)
 
+  teams Team[]
   tasks Task[]
 
   @@unique([workspaceId, name], where: { deletedAt: null })
   @@index([workspaceId])
   @@index([workspaceId, status])
   @@index([createdById])
+  @@index([leadId])
   @@index([deletedAt])
 }
 

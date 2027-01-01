@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { rejectDuplicates } from '../../../common/utils/unique-violation.js';
 import { PrismaService } from '../../../database/prisma/prisma.service.js';
 import { PaginationDto } from '../../../common/dto/pagination.dto.js';
 
@@ -16,6 +17,11 @@ import { UpdateTeamMemberDto } from '../dto/update-team-member.dto.js';
 @Injectable()
 export class TeamsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private readonly nameInUse = () =>
+    new ConflictException(
+      'A team with this name already exists in the workspace',
+    );
 
   async create(workspaceId: string, dto: CreateTeamDto) {
     const name = dto.name.trim();
@@ -47,26 +53,27 @@ export class TeamsService {
     });
 
     if (existingTeam) {
-      throw new ConflictException(
-        'A team with this name already exists in the workspace',
-      );
+      throw this.nameInUse();
     }
 
-    const team = await this.prisma.team.create({
-      data: {
-        workspaceId,
-        name,
-        description: dto.description?.trim() || null,
-      },
-      select: {
-        id: true,
-        workspaceId: true,
-        name: true,
-        description: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
+    const team = await rejectDuplicates(
+      this.prisma.team.create({
+        data: {
+          workspaceId,
+          name,
+          description: dto.description?.trim() || null,
+        },
+        select: {
+          id: true,
+          workspaceId: true,
+          name: true,
+          description: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      }),
+      this.nameInUse,
+    );
 
     return {
       team,
@@ -188,26 +195,27 @@ export class TeamsService {
       });
 
       if (existingTeam) {
-        throw new ConflictException(
-          'A team with this name already exists in the workspace',
-        );
+        throw this.nameInUse();
       }
     }
 
-    const updatedTeam = await this.prisma.team.update({
-      where: {
-        id: teamId,
-      },
-      data,
-      select: {
-        id: true,
-        workspaceId: true,
-        name: true,
-        description: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
+    const updatedTeam = await rejectDuplicates(
+      this.prisma.team.update({
+        where: {
+          id: teamId,
+        },
+        data,
+        select: {
+          id: true,
+          workspaceId: true,
+          name: true,
+          description: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      }),
+      this.nameInUse,
+    );
 
     return {
       team: updatedTeam,
