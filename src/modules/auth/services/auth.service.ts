@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   UnauthorizedException,
@@ -11,6 +12,7 @@ import { Response } from 'express';
 import { SignOptions } from 'jsonwebtoken';
 
 import { PrismaService } from '../../../database/prisma/prisma.service.js';
+import { ChangePasswordDto } from '../dto/change-password.dto.js';
 import { LoginDto } from '../dto/login.dto.js';
 import { RegisterDto } from '../dto/register.dto.js';
 
@@ -303,6 +305,74 @@ export class AuthService {
 
     return {
       message: 'All sessions have been logged out',
+    };
+  }
+
+  /**
+   * Cancels every session, then starts a new one for the current device.
+   * Access tokens already issued to other devices work until they expire.
+   */
+  async changePassword(
+    userId: string,
+    dto: ChangePasswordDto,
+    response: Response,
+  ) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true, passwordHash: true },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('User account is unavailable');
+    }
+
+    if (!(await argon2.verify(user.passwordHash, dto.currentPassword))) {
+      throw new BadRequestException('Current password is incorrect');
+    }
+
+    if (dto.newPassword === dto.currentPassword) {
+      throw new BadRequestException(
+        'New password must be different from the current password',
+      );
+    }
+
+    const passwordHash = await argon2.hash(dto.newPassword);
+    const tokens = await this.createTokenPair(user.id, user.email);
+    const tokenHash = await argon2.hash(tokens.refreshToken);
+
+    await this.prisma.$transaction(async (tx) => {
+      // Matching the old hash stops two changes at once from both succeeding.
+      const updated = await tx.user.updateMany({
+        where: { id: user.id, passwordHash: user.passwordHash },
+        data: { passwordHash },
+      });
+
+      if (updated.count !== 1) {
+        throw new ConflictException(
+          'Your password was just changed. Please log in again',
+        );
+      }
+
+      await tx.refreshToken.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+
+      await tx.refreshToken.create({
+        data: {
+          userId: user.id,
+          jti: this.extractJti(tokens.refreshToken),
+          tokenHash,
+          expiresAt: tokens.refreshTokenExpiresAt,
+        },
+      });
+    });
+
+    this.setRefreshCookie(response, tokens.refreshToken);
+
+    return {
+      message: 'Password changed successfully',
+      accessToken: tokens.accessToken,
     };
   }
 

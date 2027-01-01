@@ -1,13 +1,8 @@
-import {
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 
 import { PrismaService } from '../../../database/prisma/prisma.service.js';
 
 import { UpdateProfileDto } from '../dto/update-profile.dto.js';
-import { UpdateUserStatusDto } from '../dto/update-user-status.dto.js';
 
 @Injectable()
 export class UsersService {
@@ -229,113 +224,5 @@ export class UsersService {
 
       joinedAt: membership.joinedAt,
     }));
-  }
-
-  /**
-   * --------------------------------------------------------------------------
-   * Update User Status
-   * --------------------------------------------------------------------------
-   *
-   * Only OWNER / ADMIN of a workspace can manage another
-   * user's active status.
-   */
-  async updateUserStatus(
-    workspaceId: string,
-    targetUserId: string,
-    currentUserId: string,
-    dto: UpdateUserStatusDto,
-  ) {
-    const currentMembership = await this.prisma.workspaceMember.findUnique({
-      where: {
-        workspaceId_userId: {
-          workspaceId,
-          userId: currentUserId,
-        },
-      },
-
-      select: {
-        role: true,
-        workspace: {
-          select: {
-            deletedAt: true,
-          },
-        },
-      },
-    });
-
-    if (!currentMembership || currentMembership.workspace.deletedAt) {
-      throw new ForbiddenException('You do not have access to this workspace');
-    }
-
-    if (
-      currentMembership.role !== 'OWNER' &&
-      currentMembership.role !== 'ADMIN'
-    ) {
-      throw new ForbiddenException(
-        'Only workspace owners and admins can manage user status',
-      );
-    }
-
-    const targetMembership = await this.prisma.workspaceMember.findUnique({
-      where: {
-        workspaceId_userId: {
-          workspaceId,
-          userId: targetUserId,
-        },
-      },
-
-      select: {
-        userId: true,
-        role: true,
-      },
-    });
-
-    if (!targetMembership) {
-      throw new NotFoundException('User is not a member of this workspace');
-    }
-
-    /*
-     * Prevent an admin from deactivating themselves
-     * through this endpoint.
-     */
-    if (targetUserId === currentUserId) {
-      throw new ForbiddenException('You cannot change your own active status');
-    }
-
-    if (
-      currentMembership.role === 'ADMIN' &&
-      targetMembership.role === 'OWNER'
-    ) {
-      throw new ForbiddenException(
-        'Only workspace owners can change an owner active status',
-      );
-    }
-
-    return this.prisma.user.update({
-      where: {
-        id: targetUserId,
-      },
-
-      data: {
-        isActive: dto.isActive,
-      },
-
-      select: {
-        id: true,
-
-        firstName: true,
-        lastName: true,
-
-        email: true,
-
-        avatarUrl: true,
-
-        isEmailVerified: true,
-        isActive: true,
-
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
   }
 }

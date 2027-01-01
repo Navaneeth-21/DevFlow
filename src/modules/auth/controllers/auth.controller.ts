@@ -12,6 +12,7 @@ import {
 import type { Request, Response } from 'express';
 
 import { CurrentUser } from '../decorators/current-user.decorator.js';
+import { ChangePasswordDto } from '../dto/change-password.dto.js';
 import { LoginDto } from '../dto/login.dto.js';
 import { RegisterDto } from '../dto/register.dto.js';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard.js';
@@ -69,6 +70,17 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   logoutAll(@CurrentUser() user: AuthenticatedUser) {
     return this.authService.logoutAll(user.userId);
+  }
+
+  @Post('change-password')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  changePassword(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: ChangePasswordDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return this.authService.changePassword(user.userId, dto, response);
   }
 
   @Get('me')

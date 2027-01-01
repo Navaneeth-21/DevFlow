@@ -825,8 +825,8 @@ Preserve the existing route naming and DTO conventions when they differ.
     `PATCH` and `DELETE` on `/workspaces/:workspaceId/members/:userId`,
     `POST /workspaces/:workspaceId/leave`, and
     `POST /workspaces/:workspaceId/transfer-ownership`.
--   User status is changed through
-    `PATCH /workspaces/:workspaceId/users/:userId/status`.
+-   Signed-in users change their password with
+    `POST /auth/change-password`.
 -   Decision logs are at `/workspaces/:workspaceId/decisions` and
     knowledge articles at `/workspaces/:workspaceId/knowledge`.
 -   Paginated lists return a named array plus `pagination`, for example
@@ -1605,9 +1605,9 @@ authentication is tested. **Met.**
 -   [x] Cancel open invitations sent by someone who is removed or loses
     the right to invite
 -   [x] **New:** Transfer ownership, so a workspace always has an owner
--   [ ] **New:** Replace the account-wide status endpoint with removal
+-   [x] **New:** Replace the account-wide status endpoint with removal
     from the workspace
--   [ ] **New:** Change password, which logs out other sessions
+-   [x] **New:** Change password, which logs out other sessions
 -   [ ] Allow the slug of a deleted workspace to be reused
 -   [ ] Tests for roles and cross-workspace access
 
@@ -1703,7 +1703,10 @@ it, and its calculation is tested.
 
 -   [x] Access and refresh token checks
 -   [ ] Written permission table, reviewed against every route
--   [ ] Rate limiting on login, registration, and invitations
+-   [ ] Rate limiting on login, registration, invitations, and password
+    changes
+-   [ ] Decide whether signing out should also end access tokens at once
+    (today they work until they expire, 15 minutes by default)
 -   [ ] One error response format
 -   [ ] Email verification and password reset
 -   [ ] Validation and query review
@@ -1925,7 +1928,7 @@ section 20.
 | Area | Status |
 |---|---|
 | Project structure, Prisma 7, PostgreSQL | Done |
-| Authentication | Done: login, refresh-token rotation, logout, logout from all sessions |
+| Authentication | Done: login, refresh-token rotation, logout, logout from all sessions, change password |
 | Users and profile | Done |
 | Workspaces | Mostly done: invitations and member management work; deleted slugs cannot be reused |
 | Teams | Done, with paginated lists |
@@ -1939,7 +1942,7 @@ section 20.
 | Knowledge hub | Done: basic create, read, update, delete; no search |
 | Search, filter, sort | Tasks support all three; projects filter by status |
 | API documentation | Swagger UI at `/docs`; few request and response details yet |
-| Automated tests | Started: 34 unit tests and 1 end-to-end health test |
+| Automated tests | Started: 39 unit tests and 1 end-to-end health test |
 | Task activity history | Not started |
 | Notifications | Not started |
 | Signature features | Not started |
@@ -1952,21 +1955,23 @@ section 20.
 
 ### 25.2 Known issues
 
-1.  The user status endpoint changes the whole account, so a workspace
-    admin can lock a member out of every workspace.
-2.  Longer task dependency loops, such as A → B → C → A, are not
+1.  Longer task dependency loops, such as A → B → C → A, are not
     detected.
-3.  The workspace slug check also looks at deleted workspaces, so their
+2.  The workspace slug check also looks at deleted workspaces, so their
     slugs may not be reusable.
-4.  Decision log and knowledge lists are not paginated.
-5.  Member workload in analytics counts a task due today as overdue.
-6.  Only the author can edit or delete a decision log, so nobody can
+3.  Decision log and knowledge lists are not paginated.
+4.  Member workload in analytics counts a task due today as overdue.
+5.  Only the author can edit or delete a decision log, so nobody can
     once the author has left the workspace.
 
 ### 25.3 Recent changes
 
 **2 January 2027**
 
+-   Phase 1: added change password. It cancels every session and keeps
+    the current device signed in with a new one.
+-   Phase 1: removed the endpoint that let a workspace admin switch off a
+    member's whole account.
 -   Phase 1: added member management: list, change role, remove, leave,
     and transfer ownership. Leaving also cleans up teams, unfinished
     tasks, and sent invitations.
@@ -2002,11 +2007,8 @@ section 20.
 
 Finish Phase 1 in this order:
 
-1.  Remove the account-wide status endpoint. Removing someone from the
-    workspace now covers its purpose.
-2.  Change password, which logs out other sessions.
-3.  Slug reuse after a workspace is deleted.
-4.  Role and cross-workspace access tests.
+1.  Slug reuse after a workspace is deleted.
+2.  Role and cross-workspace access tests.
 
 Then check the Phase 1 exit criteria and move to Phase 2.
 
