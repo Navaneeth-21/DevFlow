@@ -17,14 +17,8 @@ import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
 import { WorkspaceRoles } from '../decorators/workspace-roles.decorator.js';
 import { CreateInvitationDto } from '../dto/create-invitation.dto.js';
 import { WorkspaceAccessGuard } from '../guards/workspace-access.guard.js';
+import type { WorkspaceMemberRequest } from '../interfaces/workspace-member-request.interface.js';
 import { InvitationsService } from '../services/invitations.service.js';
-
-interface WorkspaceMemberRequest {
-  workspaceMembership: {
-    userId: string;
-    role: WorkspaceRole;
-  };
-}
 
 @Controller('workspaces/:workspaceId/invitations')
 @UseGuards(JwtAuthGuard, WorkspaceAccessGuard)

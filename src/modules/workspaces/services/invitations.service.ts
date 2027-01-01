@@ -14,6 +14,7 @@ import { PaginationDto } from '../../../common/dto/pagination.dto.js';
 import { PrismaService } from '../../../database/prisma/prisma.service.js';
 import { AuthenticatedUser } from '../../auth/interfaces/authenticated-user.interface.js';
 import { CreateInvitationDto } from '../dto/create-invitation.dto.js';
+import type { WorkspaceMembership } from '../interfaces/workspace-member-request.interface.js';
 
 const INVITATION_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -41,7 +42,7 @@ export class InvitationsService {
 
   async create(
     workspaceId: string,
-    inviter: { userId: string; role: WorkspaceRole },
+    inviter: WorkspaceMembership,
     dto: CreateInvitationDto,
   ) {
     const email = dto.email.trim().toLowerCase();

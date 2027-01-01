@@ -5,9 +5,9 @@
 > engineering standards.\
 > **Project type:** Full-stack SaaS application\
 > **Status:** Backend modules are built, including dashboard, analytics,
-> decision logs, the knowledge hub, and workspace invitations. Member
-> management, milestones, Redis, scoring features, and the frontend are
-> not built yet. See section 25 for details.
+> decision logs, the knowledge hub, invitations, and member management.
+> Milestones, Redis, scoring features, and the frontend are not built
+> yet. See section 25 for details.
 
 ------------------------------------------------------------------------
 
@@ -821,7 +821,10 @@ Preserve the existing route naming and DTO conventions when they differ.
     Owners and admins use `POST`, `GET`, and `DELETE` on
     `/workspaces/:workspaceId/invitations`. The invited person uses
     `POST /invitations/preview` and `POST /invitations/accept`.
--   The workspace member list does not exist yet.
+-   Members are managed with `GET /workspaces/:workspaceId/members`,
+    `PATCH` and `DELETE` on `/workspaces/:workspaceId/members/:userId`,
+    `POST /workspaces/:workspaceId/leave`, and
+    `POST /workspaces/:workspaceId/transfer-ownership`.
 -   User status is changed through
     `PATCH /workspaces/:workspaceId/users/:userId/status`.
 -   Decision logs are at `/workspaces/:workspaceId/decisions` and
@@ -1000,6 +1003,25 @@ Responsibilities:
     is stored.
 -   Anyone holding a valid link can preview the workspace name, role,
     inviter, and invited email address without an account.
+
+**Member rules:**
+
+| Action | Owner | Admin | Member |
+|---|---|---|---|
+| See the member list | Yes | Yes | Yes |
+| Change a role between admin and member | Yes | No | No |
+| Remove a member | Yes | Yes | No |
+| Remove an admin | Yes | No | No |
+| Transfer ownership | Yes | No | No |
+| Leave | After transferring ownership | Yes | Yes |
+
+-   A workspace always has an owner. The owner cannot be removed or
+    demoted. After a transfer, the previous owner becomes an admin.
+-   When someone leaves or is removed, they also leave the workspace's
+    teams, their unfinished tasks become unassigned, and the open
+    invitations they sent are cancelled. Finished tasks keep their
+    assignee.
+-   Demoting an admin cancels the open invitations they sent.
 
 ### 13.3 Teams
 
@@ -1579,10 +1601,10 @@ authentication is tested. **Met.**
 -   [x] Create, read, update, and delete workspaces
 -   [x] Workspace role checks
 -   [x] Invite people with an expiring link, and accept an invitation
--   [ ] List members, change roles, remove members, and leave
--   [ ] Cancel open invitations sent by someone who is removed or loses
+-   [x] List members, change roles, remove members, and leave
+-   [x] Cancel open invitations sent by someone who is removed or loses
     the right to invite
--   [ ] **New:** Transfer ownership, so a workspace always has an owner
+-   [x] **New:** Transfer ownership, so a workspace always has an owner
 -   [ ] **New:** Replace the account-wide status endpoint with removal
     from the workspace
 -   [ ] **New:** Change password, which logs out other sessions
@@ -1598,7 +1620,7 @@ different roles, and nobody can reach a workspace they do not belong to.
 -   [x] Projects, including archive and restore
 -   [ ] Link projects to teams
 -   [ ] **New:** Project lead, the person responsible for the outcome
--   [ ] Clean up team membership and assignments when someone leaves the
+-   [x] Clean up team membership and assignments when someone leaves the
     workspace
 -   [ ] Tests for project and team permissions
 
@@ -1905,7 +1927,7 @@ section 20.
 | Project structure, Prisma 7, PostgreSQL | Done |
 | Authentication | Done: login, refresh-token rotation, logout, logout from all sessions |
 | Users and profile | Done |
-| Workspaces | Mostly done: invitations work; member management is next |
+| Workspaces | Mostly done: invitations and member management work; deleted slugs cannot be reused |
 | Teams | Done, with paginated lists |
 | Projects | Done, including archive and restore; not linked to teams |
 | Tasks and dependencies | Done; only direct dependency loops are blocked |
@@ -1917,7 +1939,7 @@ section 20.
 | Knowledge hub | Done: basic create, read, update, delete; no search |
 | Search, filter, sort | Tasks support all three; projects filter by status |
 | API documentation | Swagger UI at `/docs`; few request and response details yet |
-| Automated tests | Started: 25 unit tests and 1 end-to-end health test |
+| Automated tests | Started: 34 unit tests and 1 end-to-end health test |
 | Task activity history | Not started |
 | Notifications | Not started |
 | Signature features | Not started |
@@ -1930,20 +1952,24 @@ section 20.
 
 ### 25.2 Known issues
 
-1.  Members cannot be listed, removed, or given another role yet.
-2.  The user status endpoint changes the whole account, so a workspace
+1.  The user status endpoint changes the whole account, so a workspace
     admin can lock a member out of every workspace.
-3.  Longer task dependency loops, such as A → B → C → A, are not
+2.  Longer task dependency loops, such as A → B → C → A, are not
     detected.
-4.  The workspace slug check also looks at deleted workspaces, so their
+3.  The workspace slug check also looks at deleted workspaces, so their
     slugs may not be reusable.
-5.  Decision log and knowledge lists are not paginated.
-6.  Member workload in analytics counts a task due today as overdue.
+4.  Decision log and knowledge lists are not paginated.
+5.  Member workload in analytics counts a task due today as overdue.
+6.  Only the author can edit or delete a decision log, so nobody can
+    once the author has left the workspace.
 
 ### 25.3 Recent changes
 
 **2 January 2027**
 
+-   Phase 1: added member management: list, change role, remove, leave,
+    and transfer ownership. Leaving also cleans up teams, unfinished
+    tasks, and sent invitations.
 -   Phase 1: added workspace invitations, with the
     `add_workspace_invitations` migration, unit tests, and a check of the
     full flow against a temporary database.
@@ -1976,12 +2002,11 @@ section 20.
 
 Finish Phase 1 in this order:
 
-1.  Members: list, change role, remove, leave, and transfer ownership.
-    Cancel open invitations when the sender is removed or demoted.
-2.  Replace the account-wide status endpoint.
-3.  Change password.
-4.  Slug reuse after a workspace is deleted.
-5.  Role and cross-workspace access tests.
+1.  Remove the account-wide status endpoint. Removing someone from the
+    workspace now covers its purpose.
+2.  Change password, which logs out other sessions.
+3.  Slug reuse after a workspace is deleted.
+4.  Role and cross-workspace access tests.
 
 Then check the Phase 1 exit criteria and move to Phase 2.
 
