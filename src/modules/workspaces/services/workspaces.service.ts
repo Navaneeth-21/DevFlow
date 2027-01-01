@@ -218,27 +218,6 @@ export class WorkspacesService {
     };
   }
 
-  async invitePlaceholder(workspaceId: string) {
-    const workspace = await this.prisma.workspace.findFirst({
-      where: {
-        id: workspaceId,
-        deletedAt: null,
-      },
-      select: {
-        id: true,
-      },
-    });
-
-    if (!workspace) {
-      throw new NotFoundException('Workspace not found');
-    }
-
-    return {
-      message: 'Workspace invitations will be implemented in a later phase',
-      workspaceId,
-    };
-  }
-
   private generateSlug(name: string): string {
     const slug = name
       .toLowerCase()

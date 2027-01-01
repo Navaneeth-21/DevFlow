@@ -5,9 +5,9 @@
 > engineering standards.\
 > **Project type:** Full-stack SaaS application\
 > **Status:** Backend modules are built, including dashboard, analytics,
-> decision logs, and the knowledge hub. Workspace invitations,
-> milestones, Redis, scoring features, and the frontend are not built
-> yet. See section 25 for details.
+> decision logs, the knowledge hub, and workspace invitations. Member
+> management, milestones, Redis, scoring features, and the frontend are
+> not built yet. See section 25 for details.
 
 ------------------------------------------------------------------------
 
@@ -36,14 +36,23 @@ the underlying project data.
 
 ### Product positioning
 
-A project execution and engineering visibility platform for software
-teams, combining:
+**DevFlow shows small software teams what is about to slip, who it will
+hold up, and which decision caused it.**
 
-1.  Work management
-2.  Team collaboration
-3.  Project and delivery visibility
-4.  Engineering-health intelligence
-5.  Decision and knowledge management
+Most trackers record *what* the work is. DevFlow also keeps *why* it is
+being done and *what happens next* if something changes. That is the
+reason to choose it over a general task tracker.
+
+-   **First audience:** software teams of about 3 to 20 people, where one
+    blocked person or one forgotten decision is felt by everyone.
+-   **What we compete on:** early warnings with visible reasons, and
+    decisions that stay connected to the work.
+-   **What we do not compete on:** the number of integrations, custom
+    workflow builders, or large-company reporting.
+
+Tasks, projects, teams, and comments are the base every tracker needs.
+The signature features in section 4.3 are what make DevFlow its own
+product.
 
 ### Product principle
 
@@ -209,7 +218,21 @@ already implemented.
                                       criteria
   -----------------------------------------------------------------------
 
-### 4.3 Explicitly excluded from the current architecture
+### 4.3 Signature features
+
+These are the features that set DevFlow apart. They all use data the core
+modules already hold, so they extend existing modules instead of adding
+new ones. Full specifications are in sections 14.8 to 14.12.
+
+| Feature | Question it answers | Built in |
+|---|---|---|
+| Decision Impact | A decision changed. Which tasks were built on it? | Phase 7 |
+| Blocker Impact | Who is waiting on this task, and what should we unblock first? | Phase 7 |
+| Promise History | How often has this date moved, and why? | Recorded from Phase 3, shown in Phase 7 |
+| What-If Preview | If this slips three days, what else moves? | Phase 7 |
+| Catch-Up Brief | What changed since I was last here? | Phase 7 |
+
+### 4.4 Explicitly excluded from the current architecture
 
 To keep the project achievable and coherent, the current plan does
 **not** require:
@@ -226,11 +249,14 @@ These exclusions do not prevent reconsideration later, but they are not
 part of the current implementation plan. Prefer a straightforward
 modular monolith and request/response APIs.
 
-### 4.4 Scope discipline
+### 4.5 Scope discipline
 
 Do not invent extra product modules simply to make the application look
 larger. Prioritize completing, securing, testing, and integrating the
 agreed modules.
+
+A new idea is added only if it helps a team see a problem earlier or
+understand why something changed. Otherwise it goes on a later list.
 
 ------------------------------------------------------------------------
 
@@ -242,8 +268,7 @@ agreed modules.
 2.  Backend validates input and creates the account with a securely
     hashed password.
 3.  User authenticates.
-4.  User creates a workspace or accepts an invitation if invitation
-    functionality is implemented.
+4.  User creates a workspace or accepts an invitation link.
 5.  User becomes a workspace member with an assigned role.
 6.  User lands on the workspace dashboard.
 7.  User creates or joins a team and starts a project.
@@ -638,7 +663,11 @@ The domain currently includes or anticipates:
 -   Team membership (depending on the existing schema representation)
 -   Project
 -   Task
--   Milestone (planned; not in the schema yet)
+-   Milestone (planned, Phase 3)
+-   WorkspaceInvitation
+-   TaskActivity, the task change history (planned, Phase 3)
+-   Notification (planned, Phase 4)
+-   DecisionLink, connecting decisions to work (planned, Phase 7)
 -   Task relationship/dependency
 -   Comment
 -   DecisionLog
@@ -788,8 +817,11 @@ Preserve the existing route naming and DTO conventions when they differ.
 -   Comment routes are `/tasks/:taskId/comments`, as listed.
 -   Dashboard and analytics exist only at workspace level. Workload is
     part of the workspace analytics response.
--   Workspace member list and add routes do not exist yet.
-    `POST /workspaces/:workspaceId/invitations` is a placeholder.
+-   People join a workspace by invitation, not by being added directly.
+    Owners and admins use `POST`, `GET`, and `DELETE` on
+    `/workspaces/:workspaceId/invitations`. The invited person uses
+    `POST /invitations/preview` and `POST /invitations/accept`.
+-   The workspace member list does not exist yet.
 -   User status is changed through
     `PATCH /workspaces/:workspaceId/users/:userId/status`.
 -   Decision logs are at `/workspaces/:workspaceId/decisions` and
@@ -954,9 +986,20 @@ Responsibilities:
 -   Create and retrieve workspaces
 -   Update workspace details with role checks
 -   List workspace members
--   Manage membership according to the chosen invitation/onboarding
-    workflow
+-   Manage membership through invitations
 -   Provide the authorization boundary for workspace-owned resources
+
+**Invitation rules:**
+
+-   Owners can invite admins and members. Admins can invite members only.
+    Nobody can be invited as an owner.
+-   A link works once and expires after 7 days. Inviting the same person
+    again cancels the earlier link.
+-   Only someone signed in with the invited email address can accept.
+-   The link is shown once, when it is created. Only a hash of its token
+    is stored.
+-   Anyone holding a valid link can preview the workspace name, role,
+    inviter, and invited email address without an account.
 
 ### 13.3 Teams
 
@@ -1167,6 +1210,65 @@ Potential checklist dimensions:
 
 Treat this as a configurable readiness checklist/indicator, not a
 substitute for release approval or automated quality gates.
+
+### 14.8 Decision Impact
+
+**Goal:** When a decision changes, show the work that depended on it.
+
+-   A decision can be linked to projects, tasks, and knowledge articles.
+-   A decision has a status: proposed, accepted, or superseded.
+-   A decision can list the assumptions behind it and a review date.
+-   Replacing a decision links the old one to the new one and marks its
+    unfinished tasks as **needs recheck**.
+-   The mark stays until someone confirms the task is still right or
+    updates it. The confirmation is recorded.
+-   Decisions past their review date appear on the dashboard.
+
+### 14.9 Blocker Impact
+
+**Goal:** Help a team decide what to unblock first.
+
+-   For each unfinished task, follow its dependencies and count the
+    unfinished tasks after it, the people assigned to them, and their
+    estimated hours.
+-   Rank tasks in an **unblock first** list by people waiting, then hours
+    held up, then nearest due date.
+-   Show the tasks behind every number.
+-   When estimates are missing, say how many tasks have none instead of
+    guessing.
+
+### 14.10 Promise History
+
+**Goal:** Make moving dates visible without blaming people.
+
+-   Changing a due date that was already set requires a short reason:
+    scope grew, blocked, underestimated, priorities changed, or other.
+-   Keep the old date, new date, reason, person, and time.
+-   Show the original date, the current date, and the number of moves.
+-   Show common reasons per project, never a ranking of people.
+
+Record this from Phase 3. Past changes cannot be recovered later.
+
+### 14.11 What-If Preview
+
+**Goal:** Show the effect of a delay before committing to it.
+
+-   Choose a task and a number of days.
+-   List the later tasks and milestones that could no longer meet their
+    dates, and the people affected.
+-   It is a preview: nothing is saved until the user confirms.
+-   Tasks without dates are listed separately, not guessed.
+
+### 14.12 Catch-Up Brief
+
+**Goal:** Let someone return after a day or a week and understand what
+changed in under a minute.
+
+-   Covers changes since the user's last visit, or a chosen period.
+-   Groups them as finished, slipped and why, newly blocked, decisions
+    changed, and needs your attention.
+-   Built from the activity history with fixed rules, so every line links
+    to a real record.
 
 ------------------------------------------------------------------------
 
@@ -1436,151 +1538,186 @@ flowchart TD
 
 ## 20. Development roadmap
 
-Build in coherent milestones. Finish and verify one milestone before
-expanding scope.
+Build phase by phase, in this order. A phase is finished only when its
+exit criteria are met and its tests pass. Do not start the next phase
+before that. Some later modules were built early; their remaining work
+stays in the phase shown here.
+
+Status was checked against the code on 2 January 2027.
+
+| Phase | Name | Status |
+|---|---|---|
+| 0 | Foundation | Done |
+| 1 | Users and workspaces | **Current phase** |
+| 2 | Teams and projects | Mostly built |
+| 3 | Tasks, milestones, and history | Partly built |
+| 4 | Comments and notifications | Comments built |
+| 5 | Dashboard and analytics | Workspace level built |
+| 6 | Lists, search, and performance | Partly built |
+| 7 | Signature and engineering features | Basic decision log and knowledge hub built |
+| 8 | Backend hardening | Started |
+| 9 | Frontend | Not started |
+| 10 | Integration, testing, and release | Not started |
+
+Items marked **New** were added to the original plan.
 
 ### Phase 0 --- Foundation
 
--   Repository and environment setup
--   NestJS and React/Vite foundations
--   Prisma 7/PostgreSQL connection
--   Configuration and validation
--   Shared error handling
--   Authentication foundation
--   Common guards/decorators
+-   [x] NestJS project, Prisma 7, PostgreSQL, and migrations
+-   [x] Environment variable validation
+-   [x] Registration, login, refresh, and logout
+-   [x] Shared guards and API documentation
+-   [x] Clean install, build, and test scripts
 
-**Exit criteria:** Application boots reliably; database connection and
-migrations work; authentication foundation is testable.
+**Exit criteria:** The application starts reliably, migrations work, and
+authentication is tested. **Met.**
 
 ### Phase 1 --- Users and workspaces
 
--   Current user/profile
--   Active-user enforcement
--   Workspace create/read/update
--   Workspace membership and role checks
+-   [x] Current user and profile
+-   [x] Inactive users are refused
+-   [x] Create, read, update, and delete workspaces
+-   [x] Workspace role checks
+-   [x] Invite people with an expiring link, and accept an invitation
+-   [ ] List members, change roles, remove members, and leave
+-   [ ] Cancel open invitations sent by someone who is removed or loses
+    the right to invite
+-   [ ] **New:** Transfer ownership, so a workspace always has an owner
+-   [ ] **New:** Replace the account-wide status endpoint with removal
+    from the workspace
+-   [ ] **New:** Change password, which logs out other sessions
+-   [ ] Allow the slug of a deleted workspace to be reused
+-   [ ] Tests for roles and cross-workspace access
 
-**Exit criteria:** Users can create/access workspaces and
-cross-workspace access is blocked.
+**Exit criteria:** Two people can work in the same workspace with
+different roles, and nobody can reach a workspace they do not belong to.
 
 ### Phase 2 --- Teams and projects
 
--   Teams
--   Team membership
--   Projects
--   Project-level authorization
--   Basic project queries
+-   [x] Teams and team membership
+-   [x] Projects, including archive and restore
+-   [ ] Link projects to teams
+-   [ ] **New:** Project lead, the person responsible for the outcome
+-   [ ] Clean up team membership and assignments when someone leaves the
+    workspace
+-   [ ] Tests for project and team permissions
 
-**Exit criteria:** A workspace can organize people into teams and manage
-projects securely.
+**Exit criteria:** A workspace can organize people into teams, and every
+project shows who owns it.
 
-### Phase 3 --- Tasks and milestones
+### Phase 3 --- Tasks, milestones, and history
 
--   Task CRUD
--   Assignment
--   Status and priority
--   Dates
--   Milestones
--   Task relationships/dependencies as defined in the schema
--   Filtering/sorting/pagination
+-   [x] Tasks with assignee, status, priority, dates, and estimates
+-   [x] Task dependencies
+-   [x] Filtering, sorting, and pagination
+-   [ ] Milestones
+-   [ ] Detect dependency loops of any length
+-   [ ] Agreed status changes, and progress that matches the status
+-   [ ] **New:** Mark a task as blocked, with a reason
+-   [ ] **New:** Task activity history: who changed what, and when
+-   [ ] **New:** Reason required when a due date moves (section 14.10)
 
-**Exit criteria:** A team can manage project execution end to end.
+The history must come before Phase 7. Risk, health, Promise History, and
+the Catch-Up Brief all depend on it.
 
-### Phase 4 --- Comments
+**Exit criteria:** A team can run a project from start to finish, and
+every important task change is recorded.
 
--   Create/list/get/update/delete comments
--   Pagination
--   Author and admin/owner authorization
--   Soft deletion
+### Phase 4 --- Comments and notifications
 
-**Status:** This module has been implemented and its API test work has
-been discussed/completed. Re-run the suite during integration and
-hardening.
+-   [x] Create, list, read, update, and delete comments
+-   [x] Author and admin permissions
+-   [ ] **New:** Mention a workspace member in a comment
+-   [ ] **New:** In-app notifications for assignments, mentions, and
+    unblocked tasks, fetched by normal requests
+-   [ ] Tests for comment permissions
 
-**Exit criteria:** Task discussion works and permission boundaries are
-verified.
+**Exit criteria:** Task discussion works, permissions are tested, and
+people learn about work that needs them.
 
-### Phase 5 --- Dashboard and analytics foundation
+### Phase 5 --- Dashboard and analytics
 
--   Define dashboard response contracts
--   Workspace dashboard
--   Project dashboard
--   Baseline project/task metrics
--   Analytics definitions and tests
+-   [x] Workspace dashboard
+-   [x] Workspace analytics and member workload
+-   [ ] Project dashboard and project analytics
+-   [ ] Use one definition of overdue everywhere
+-   [ ] Tests that compare the numbers with the underlying records
 
-**Exit criteria:** Dashboard values reconcile with underlying records.
+**Exit criteria:** Every dashboard number matches the records behind it.
 
-### Phase 6 --- Shared query capabilities and performance
+### Phase 6 --- Lists, search, and performance
 
--   Standard pagination
--   Search/filter/sort utilities
--   Query optimization
--   Index review
--   Redis integration for justified read paths
--   Cache invalidation
+-   [x] Pagination for teams, projects, tasks, and comments
+-   [ ] Pagination for decision logs and knowledge articles
+-   [ ] One list response shape across the API
+-   [ ] Search for projects, decisions, and knowledge articles
+-   [ ] Review slow queries and indexes
+-   [ ] Redis, only where a measured query needs it
 
-**Exit criteria:** List and dashboard endpoints remain efficient and
-consistent with growing data.
+**Exit criteria:** Lists behave the same way everywhere and stay fast as
+data grows.
 
-### Phase 7 --- Differentiating engineering features
+### Phase 7 --- Signature and engineering features
 
-Implement in dependency-aware order:
+Build in this order, because later items use earlier ones:
 
-1.  Project Risk Score
-2.  Workload Balance Dashboard
-3.  Engineering Health Score
-4.  Task Dependency Graph
-5.  Decision Log
-6.  Knowledge Hub
-7.  Feature Readiness Score
+1.  Blocker Impact
+2.  Promise History view
+3.  Project Risk Score
+4.  Workload Balance
+5.  Decision Impact
+6.  What-If Preview
+7.  Catch-Up Brief
+8.  Engineering Health Score
+9.  Task Dependency Graph data
+10. Feature Readiness Score
 
-The exact order can change if the current schema or product workflow
-makes a different sequence more sensible. Metric definitions and UX
-should be designed before implementation.
+The basic decision log and knowledge hub are already built.
+
+**Exit criteria:** Every score and warning shows the records that caused
+it, and its calculation is tested.
 
 ### Phase 8 --- Backend hardening
 
--   Consistent error responses
--   Authorization review
--   Validation review
--   Pagination review
--   Query optimization
--   Security review
--   Active-user enforcement
--   Refresh-token lifecycle hardening
--   Regression tests
+-   [x] Access and refresh token checks
+-   [ ] Written permission table, reviewed against every route
+-   [ ] Rate limiting on login, registration, and invitations
+-   [ ] One error response format
+-   [ ] Email verification and password reset
+-   [ ] Validation and query review
+-   [ ] Safe handling of two people editing the same record
+-   [ ] Regression tests for security-sensitive flows
 
-**Exit criteria:** No known critical authorization gaps; predictable API
-errors; security-sensitive flows covered by tests.
+**Exit criteria:** No known critical access gaps, and predictable errors.
 
-### Phase 9 --- Frontend implementation
+### Phase 9 --- Frontend
 
-Build the frontend against stable API contracts:
+1.  App shell, routing, providers, and API client
+2.  Login, registration, and profile
+3.  Workspace setup, invitations, and members
+4.  Teams and projects
+5.  Tasks, milestones, and dependencies
+6.  Comments and notifications
+7.  Dashboard and analytics
+8.  Signature features
+9.  Settings and role-aware screens
+10. **New:** Sample project, so a new user sees the value immediately
 
-1.  App shell, routing, providers, API client
-2.  Authentication and profile
-3.  Workspace selection/onboarding
-4.  Teams
-5.  Projects
-6.  Tasks and milestones
-7.  Task details and comments
-8.  Dashboard
-9.  Analytics and differentiating features
-10. Settings and permission-aware interactions
-
-**Exit criteria:** Main user journeys work end to end with loading,
+**Exit criteria:** The main journeys work end to end, with loading,
 empty, error, and permission states.
 
-### Phase 10 --- Integration, QA, and release readiness
+### Phase 10 --- Integration, testing, and release
 
--   End-to-end testing
--   Responsive UI review
--   Accessibility review
--   Performance review
--   Security regression
--   Environment configuration
--   CI pipeline
--   Deployment and rollback documentation
--   User-facing documentation
+-   [ ] End-to-end tests
+-   [ ] Responsive, accessibility, and performance review
+-   [ ] Automated checks on every push
+-   [ ] Deployment, backup, and rollback steps
+-   [ ] User documentation
+-   [ ] **New:** Trial with a few real teams, noting which signature
+    features they return to
+
+**Exit criteria:** The app is deployed, can be recovered, and has been
+used by people outside the project.
 
 ------------------------------------------------------------------------
 
@@ -1694,6 +1831,7 @@ Run from the backend repository root, after creating `.env`:
 ``` text
 npm ci
 npx prisma generate
+npx prisma migrate deploy
 npm run build
 ```
 
@@ -1729,7 +1867,8 @@ not use development-only destructive migration commands in production.
 The following need explicit decisions during implementation rather than
 silent assumptions:
 
-1.  Exact workspace invitation and membership onboarding workflow.
+1.  Whether invitation links are also sent by email (the link workflow
+    itself is decided; see section 13.2).
 2.  Final role/permission matrix for every module.
 3.  Exact task status and transition rules.
 4.  Exact dependency types and cycle policy.
@@ -1743,6 +1882,8 @@ silent assumptions:
 11. Final frontend component/chart library choices based on the existing
     repository.
 12. Hosting provider and production topology.
+13. Email provider, needed for email verification and password reset.
+14. How long activity history and old notifications are kept.
 
 These are open design items, not reasons to block already-defined core
 modules.
@@ -1754,6 +1895,9 @@ modules.
 Last checked against the code: **2 January 2027**. Update this section
 with every code change.
 
+**Current phase: Phase 1, users and workspaces.** The checklist is in
+section 20.
+
 ### 25.1 Status by area
 
 | Area | Status |
@@ -1761,7 +1905,7 @@ with every code change.
 | Project structure, Prisma 7, PostgreSQL | Done |
 | Authentication | Done: login, refresh-token rotation, logout, logout from all sessions |
 | Users and profile | Done |
-| Workspaces | Mostly done: invitations are a placeholder, so members cannot be added |
+| Workspaces | Mostly done: invitations work; member management is next |
 | Teams | Done, with paginated lists |
 | Projects | Done, including archive and restore; not linked to teams |
 | Tasks and dependencies | Done; only direct dependency loops are blocked |
@@ -1773,7 +1917,10 @@ with every code change.
 | Knowledge hub | Done: basic create, read, update, delete; no search |
 | Search, filter, sort | Tasks support all three; projects filter by status |
 | API documentation | Swagger UI at `/docs`; few request and response details yet |
-| Automated tests | Started: 14 unit tests and 1 end-to-end health test |
+| Automated tests | Started: 25 unit tests and 1 end-to-end health test |
+| Task activity history | Not started |
+| Notifications | Not started |
+| Signature features | Not started |
 | Redis | Not started |
 | Health, risk, and readiness scores | Not started |
 | Task dependency graph | API data exists; no graph view |
@@ -1783,8 +1930,7 @@ with every code change.
 
 ### 25.2 Known issues
 
-1.  Nobody except the creator can be a member of a workspace, because
-    invitations are not implemented.
+1.  Members cannot be listed, removed, or given another role yet.
 2.  The user status endpoint changes the whole account, so a workspace
     admin can lock a member out of every workspace.
 3.  Longer task dependency loops, such as A → B → C → A, are not
@@ -1792,11 +1938,18 @@ with every code change.
 4.  The workspace slug check also looks at deleted workspaces, so their
     slugs may not be reusable.
 5.  Decision log and knowledge lists are not paginated.
+6.  Member workload in analytics counts a task due today as overdue.
 
 ### 25.3 Recent changes
 
 **2 January 2027**
 
+-   Phase 1: added workspace invitations, with the
+    `add_workspace_invitations` migration, unit tests, and a check of the
+    full flow against a temporary database.
+-   Turned the roadmap into a phase checklist with a status for each
+    phase, and added the missing pieces to the phases they belong to.
+-   Added the product positioning and five signature features.
 -   Fixed the refresh cookie path to match the real auth routes
     (`/api/v1/auth`), so sessions can be refreshed and logout revokes
     them. Added tests that cover login, refresh, and logout.
@@ -1821,20 +1974,16 @@ with every code change.
 
 ## 26. Recommended immediate next steps
 
-1.  Build workspace invitations and member management.
-2.  Limit the user status endpoint to workspace access instead of the
-    whole account.
-3.  Detect dependency loops of any length.
-4.  Paginate decision logs and knowledge articles, and settle on one
-    list response shape.
-5.  Add tests for workspace isolation, roles, and dashboard and
-    analytics numbers, and extend the authentication tests.
-6.  Decide whether milestones, project-team links, and project
-    dashboards are needed for the first release.
-7.  Finish backend hardening, including rate limiting on login and
-    registration.
-8.  Build the frontend feature by feature against the stable API.
-9.  Add Redis and the scoring features once real usage data exists.
+Finish Phase 1 in this order:
+
+1.  Members: list, change role, remove, leave, and transfer ownership.
+    Cancel open invitations when the sender is removed or demoted.
+2.  Replace the account-wide status endpoint.
+3.  Change password.
+4.  Slug reuse after a workspace is deleted.
+5.  Role and cross-workspace access tests.
+
+Then check the Phase 1 exit criteria and move to Phase 2.
 
 ------------------------------------------------------------------------
 
@@ -1856,6 +2005,8 @@ charts. Every feature should connect to a real team workflow:
 -   Decision Logs preserve rationale.
 -   The Knowledge Hub preserves reusable context.
 -   Feature Readiness helps teams assess release preparedness.
+-   Signature features connect a change to the people and work it
+    affects.
 
 **Build the core correctly, make the data trustworthy, then make the
 insights valuable.**

@@ -64,13 +64,4 @@ export class WorkspacesController {
   remove(@Param('workspaceId', new ParseUUIDPipe()) workspaceId: string) {
     return this.workspacesService.remove(workspaceId);
   }
-
-  @Post(':workspaceId/invitations')
-  @UseGuards(WorkspaceAccessGuard)
-  @WorkspaceRoles(WorkspaceRole.OWNER, WorkspaceRole.ADMIN)
-  invitePlaceholder(
-    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
-  ) {
-    return this.workspacesService.invitePlaceholder(workspaceId);
-  }
 }

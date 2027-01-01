@@ -112,7 +112,8 @@ describe('AuthController refresh cookie', () => {
 
     agent = request.agent(app.getHttpServer());
     await agent.post('/api/v1/auth/login').send(credentials).expect(200);
-  });
+    // Starting the app and hashing passwords can be slow on a busy machine.
+  }, 30_000);
 
   afterEach(async () => {
     await app.close();

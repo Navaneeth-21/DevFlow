@@ -78,6 +78,7 @@ model User {
   refreshTokens RefreshToken[]
 
   workspaceMemberships WorkspaceMember[]
+  sentInvitations      WorkspaceInvitation[]
   teamMemberships      TeamMember[]
 
   createdProjects Project[] @relation("ProjectCreator")
@@ -134,9 +135,10 @@ model Workspace {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  members  WorkspaceMember[]
-  teams    Team[]
-  projects Project[]
+  members     WorkspaceMember[]
+  invitations WorkspaceInvitation[]
+  teams       Team[]
+  projects    Project[]
 
   decisionLogs      DecisionLog[]
   knowledgeArticles KnowledgeArticle[]
@@ -165,6 +167,37 @@ model WorkspaceMember {
   @@id([workspaceId, userId])
   @@index([userId])
   @@index([workspaceId, role])
+}
+
+/**
+ * |--------------------------------------------------------------------------
+ * | Workspace Invitation
+ * |--------------------------------------------------------------------------
+ */
+
+model WorkspaceInvitation {
+  id String @id @default(uuid()) @db.Uuid
+
+  workspaceId String @db.Uuid
+  invitedById String @db.Uuid
+
+  email     String
+  role      WorkspaceRole @default(MEMBER)
+  tokenHash String        @unique
+
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  revokedAt  DateTime?
+
+  createdAt DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  invitedBy User      @relation(fields: [invitedById], references: [id], onDelete: Cascade)
+
+  // At most one open invitation per person in each workspace.
+  @@unique([workspaceId, email], where: { acceptedAt: null, revokedAt: null })
+  @@index([workspaceId, createdAt])
+  @@index([invitedById])
 }
 
 /**
