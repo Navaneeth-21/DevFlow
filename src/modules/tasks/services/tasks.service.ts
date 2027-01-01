@@ -350,9 +350,29 @@ export class TasksService {
           successorId,
         },
       },
+      select: {
+        predecessor: {
+          select: {
+            projectId: true,
+            deletedAt: true,
+          },
+        },
+        successor: {
+          select: {
+            projectId: true,
+            deletedAt: true,
+          },
+        },
+      },
     });
 
-    if (!dependency) {
+    if (
+      !dependency ||
+      dependency.predecessor.projectId !== projectId ||
+      dependency.successor.projectId !== projectId ||
+      dependency.predecessor.deletedAt ||
+      dependency.successor.deletedAt
+    ) {
       throw new NotFoundException('Dependency not found');
     }
 
@@ -396,6 +416,13 @@ export class TasksService {
       this.prisma.taskDependency.findMany({
         where: {
           successorId: taskId,
+          predecessor: {
+            projectId,
+            deletedAt: null,
+          },
+          successor: {
+            deletedAt: null,
+          },
         },
         select: {
           createdAt: true,
@@ -408,6 +435,13 @@ export class TasksService {
       this.prisma.taskDependency.findMany({
         where: {
           predecessorId: taskId,
+          predecessor: {
+            deletedAt: null,
+          },
+          successor: {
+            projectId,
+            deletedAt: null,
+          },
         },
         select: {
           createdAt: true,

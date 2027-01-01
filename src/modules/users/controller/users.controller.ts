@@ -17,8 +17,8 @@ import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator.js';
 import type { AuthenticatedUser } from '../../auth/interfaces/authenticated-user.interface.js';
 
-@Controller('users')
 @UseGuards(JwtAuthGuard)
+@Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
@@ -84,6 +84,12 @@ export class UsersController {
   ) {
     return this.usersService.getMyTeams(user.userId);
   }
+}
+
+@UseGuards(JwtAuthGuard)
+@Controller('workspaces/:workspaceId/users')
+export class WorkspaceUsersController {
+  constructor(private readonly usersService: UsersService) {}
 
   /**
    * --------------------------------------------------------------------------
@@ -93,7 +99,7 @@ export class UsersController {
    * PATCH
    * /api/v1/workspaces/:workspaceId/users/:userId/status
    */
-  @Patch('workspaces/:workspaceId/users/:userId/status')
+  @Patch(':userId/status')
   async updateUserStatus(
     @Param('workspaceId', new ParseUUIDPipe())
     workspaceId: string,

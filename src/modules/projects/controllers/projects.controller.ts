@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -38,7 +39,7 @@ export class ProjectsController {
   @Post()
   @WorkspaceRoles(WorkspaceRole.OWNER, WorkspaceRole.ADMIN)
   create(
-    @Param('workspaceId') workspaceId: string,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
     @Req() request: AuthenticatedRequest,
     @Body() dto: CreateProjectDto,
   ) {
@@ -47,7 +48,7 @@ export class ProjectsController {
 
   @Get()
   findAll(
-    @Param('workspaceId') workspaceId: string,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
     @Query() dto: ListProjectsDto,
   ) {
     return this.projectsService.findAll(workspaceId, dto);
@@ -55,8 +56,8 @@ export class ProjectsController {
 
   @Get(':projectId')
   findOne(
-    @Param('workspaceId') workspaceId: string,
-    @Param('projectId') projectId: string,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+    @Param('projectId', new ParseUUIDPipe()) projectId: string,
   ) {
     return this.projectsService.findOne(workspaceId, projectId);
   }
@@ -64,8 +65,8 @@ export class ProjectsController {
   @Patch(':projectId')
   @WorkspaceRoles(WorkspaceRole.OWNER, WorkspaceRole.ADMIN)
   update(
-    @Param('workspaceId') workspaceId: string,
-    @Param('projectId') projectId: string,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+    @Param('projectId', new ParseUUIDPipe()) projectId: string,
     @Body() dto: UpdateProjectDto,
   ) {
     return this.projectsService.update(workspaceId, projectId, dto);
@@ -74,8 +75,8 @@ export class ProjectsController {
   @Post(':projectId/archive')
   @WorkspaceRoles(WorkspaceRole.OWNER, WorkspaceRole.ADMIN)
   archive(
-    @Param('workspaceId') workspaceId: string,
-    @Param('projectId') projectId: string,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+    @Param('projectId', new ParseUUIDPipe()) projectId: string,
   ) {
     return this.projectsService.archive(workspaceId, projectId);
   }
@@ -83,8 +84,8 @@ export class ProjectsController {
   @Post(':projectId/restore')
   @WorkspaceRoles(WorkspaceRole.OWNER, WorkspaceRole.ADMIN)
   restore(
-    @Param('workspaceId') workspaceId: string,
-    @Param('projectId') projectId: string,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+    @Param('projectId', new ParseUUIDPipe()) projectId: string,
   ) {
     return this.projectsService.restore(workspaceId, projectId);
   }
@@ -92,8 +93,8 @@ export class ProjectsController {
   @Delete(':projectId')
   @WorkspaceRoles(WorkspaceRole.OWNER)
   remove(
-    @Param('workspaceId') workspaceId: string,
-    @Param('projectId') projectId: string,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+    @Param('projectId', new ParseUUIDPipe()) projectId: string,
   ) {
     return this.projectsService.remove(workspaceId, projectId);
   }

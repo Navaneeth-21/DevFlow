@@ -255,10 +255,15 @@ export class UsersService {
 
       select: {
         role: true,
+        workspace: {
+          select: {
+            deletedAt: true,
+          },
+        },
       },
     });
 
-    if (!currentMembership) {
+    if (!currentMembership || currentMembership.workspace.deletedAt) {
       throw new ForbiddenException('You do not have access to this workspace');
     }
 
@@ -281,6 +286,7 @@ export class UsersService {
 
       select: {
         userId: true,
+        role: true,
       },
     });
 
@@ -294,6 +300,15 @@ export class UsersService {
      */
     if (targetUserId === currentUserId) {
       throw new ForbiddenException('You cannot change your own active status');
+    }
+
+    if (
+      currentMembership.role === 'ADMIN' &&
+      targetMembership.role === 'OWNER'
+    ) {
+      throw new ForbiddenException(
+        'Only workspace owners can change an owner active status',
+      );
     }
 
     return this.prisma.user.update({

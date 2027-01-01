@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -37,8 +38,8 @@ export class TasksController {
 
   @Post()
   create(
-    @Param('workspaceId') workspaceId: string,
-    @Param('projectId') projectId: string,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+    @Param('projectId', new ParseUUIDPipe()) projectId: string,
     @Req() request: AuthenticatedRequest,
     @Body() dto: CreateTaskDto,
   ) {
@@ -52,8 +53,8 @@ export class TasksController {
 
   @Get()
   findAll(
-    @Param('workspaceId') workspaceId: string,
-    @Param('projectId') projectId: string,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+    @Param('projectId', new ParseUUIDPipe()) projectId: string,
     @Query() query: TaskQueryDto,
   ) {
     return this.tasksService.findAll(workspaceId, projectId, query);
@@ -62,9 +63,9 @@ export class TasksController {
   @Get(':taskId')
   @UseGuards(TaskAccessGuard)
   findOne(
-    @Param('workspaceId') workspaceId: string,
-    @Param('projectId') projectId: string,
-    @Param('taskId') taskId: string,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+    @Param('projectId', new ParseUUIDPipe()) projectId: string,
+    @Param('taskId', new ParseUUIDPipe()) taskId: string,
   ) {
     return this.tasksService.findOne(workspaceId, projectId, taskId);
   }
@@ -72,9 +73,9 @@ export class TasksController {
   @Patch(':taskId')
   @UseGuards(TaskAccessGuard)
   update(
-    @Param('workspaceId') workspaceId: string,
-    @Param('projectId') projectId: string,
-    @Param('taskId') taskId: string,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+    @Param('projectId', new ParseUUIDPipe()) projectId: string,
+    @Param('taskId', new ParseUUIDPipe()) taskId: string,
     @Body() dto: UpdateTaskDto,
   ) {
     return this.tasksService.update(workspaceId, projectId, taskId, dto);
@@ -83,9 +84,9 @@ export class TasksController {
   @Delete(':taskId')
   @UseGuards(TaskAccessGuard)
   remove(
-    @Param('workspaceId') workspaceId: string,
-    @Param('projectId') projectId: string,
-    @Param('taskId') taskId: string,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+    @Param('projectId', new ParseUUIDPipe()) projectId: string,
+    @Param('taskId', new ParseUUIDPipe()) taskId: string,
   ) {
     return this.tasksService.remove(workspaceId, projectId, taskId);
   }
@@ -93,9 +94,9 @@ export class TasksController {
   @Post(':taskId/dependencies')
   @UseGuards(TaskAccessGuard)
   addDependency(
-    @Param('workspaceId') workspaceId: string,
-    @Param('projectId') projectId: string,
-    @Param('taskId') taskId: string,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+    @Param('projectId', new ParseUUIDPipe()) projectId: string,
+    @Param('taskId', new ParseUUIDPipe()) taskId: string,
     @Body() dto: CreateTaskDependencyDto,
   ) {
     return this.tasksService.addDependency(workspaceId, projectId, taskId, dto);
@@ -104,9 +105,9 @@ export class TasksController {
   @Get(':taskId/dependencies')
   @UseGuards(TaskAccessGuard)
   getDependencies(
-    @Param('workspaceId') workspaceId: string,
-    @Param('projectId') projectId: string,
-    @Param('taskId') taskId: string,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+    @Param('projectId', new ParseUUIDPipe()) projectId: string,
+    @Param('taskId', new ParseUUIDPipe()) taskId: string,
   ) {
     return this.tasksService.getDependencies(workspaceId, projectId, taskId);
   }
@@ -114,10 +115,10 @@ export class TasksController {
   @Delete(':taskId/dependencies/:predecessorId')
   @UseGuards(TaskAccessGuard)
   removeDependency(
-    @Param('workspaceId') workspaceId: string,
-    @Param('projectId') projectId: string,
-    @Param('taskId') taskId: string,
-    @Param('predecessorId')
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+    @Param('projectId', new ParseUUIDPipe()) projectId: string,
+    @Param('taskId', new ParseUUIDPipe()) taskId: string,
+    @Param('predecessorId', new ParseUUIDPipe())
     predecessorId: string,
   ) {
     return this.tasksService.removeDependency(

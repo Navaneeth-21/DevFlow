@@ -4,11 +4,14 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 
+import { PaginationDto } from '../../../common/dto/pagination.dto.js';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
 
 import { WorkspaceAccessGuard } from '../../workspaces/guards/workspace-access.guard.js';
@@ -33,7 +36,7 @@ export class TeamsController {
   @UseGuards(WorkspaceAccessGuard)
   @WorkspaceRoles(WorkspaceRole.OWNER, WorkspaceRole.ADMIN)
   create(
-    @Param('workspaceId') workspaceId: string,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
     @Body() dto: CreateTeamDto,
   ) {
     return this.teamsService.create(workspaceId, dto);
@@ -41,15 +44,18 @@ export class TeamsController {
 
   @Get()
   @UseGuards(WorkspaceAccessGuard)
-  findAll(@Param('workspaceId') workspaceId: string) {
-    return this.teamsService.findAll(workspaceId);
+  findAll(
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+    @Query() query: PaginationDto,
+  ) {
+    return this.teamsService.findAll(workspaceId, query);
   }
 
   @Get(':teamId')
   @UseGuards(WorkspaceAccessGuard, TeamAccessGuard)
   findOne(
-    @Param('workspaceId') workspaceId: string,
-    @Param('teamId') teamId: string,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+    @Param('teamId', new ParseUUIDPipe()) teamId: string,
   ) {
     return this.teamsService.findOne(workspaceId, teamId);
   }
@@ -58,8 +64,8 @@ export class TeamsController {
   @UseGuards(WorkspaceAccessGuard, TeamAccessGuard)
   @WorkspaceRoles(WorkspaceRole.OWNER, WorkspaceRole.ADMIN)
   update(
-    @Param('workspaceId') workspaceId: string,
-    @Param('teamId') teamId: string,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+    @Param('teamId', new ParseUUIDPipe()) teamId: string,
     @Body() dto: UpdateTeamDto,
   ) {
     return this.teamsService.update(workspaceId, teamId, dto);
@@ -69,8 +75,8 @@ export class TeamsController {
   @UseGuards(WorkspaceAccessGuard, TeamAccessGuard)
   @WorkspaceRoles(WorkspaceRole.OWNER)
   remove(
-    @Param('workspaceId') workspaceId: string,
-    @Param('teamId') teamId: string,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+    @Param('teamId', new ParseUUIDPipe()) teamId: string,
   ) {
     return this.teamsService.remove(workspaceId, teamId);
   }
@@ -78,18 +84,19 @@ export class TeamsController {
   @Get(':teamId/members')
   @UseGuards(WorkspaceAccessGuard, TeamAccessGuard)
   findMembers(
-    @Param('workspaceId') workspaceId: string,
-    @Param('teamId') teamId: string,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+    @Param('teamId', new ParseUUIDPipe()) teamId: string,
+    @Query() query: PaginationDto,
   ) {
-    return this.teamsService.findMembers(workspaceId, teamId);
+    return this.teamsService.findMembers(workspaceId, teamId, query);
   }
 
   @Post(':teamId/members')
   @UseGuards(WorkspaceAccessGuard, TeamAccessGuard)
   @WorkspaceRoles(WorkspaceRole.OWNER, WorkspaceRole.ADMIN)
   addMember(
-    @Param('workspaceId') workspaceId: string,
-    @Param('teamId') teamId: string,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+    @Param('teamId', new ParseUUIDPipe()) teamId: string,
     @Body() dto: AddTeamMemberDto,
   ) {
     return this.teamsService.addMember(workspaceId, teamId, dto);
@@ -99,9 +106,9 @@ export class TeamsController {
   @UseGuards(WorkspaceAccessGuard, TeamAccessGuard)
   @WorkspaceRoles(WorkspaceRole.OWNER, WorkspaceRole.ADMIN)
   updateMemberRole(
-    @Param('workspaceId') workspaceId: string,
-    @Param('teamId') teamId: string,
-    @Param('userId') userId: string,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+    @Param('teamId', new ParseUUIDPipe()) teamId: string,
+    @Param('userId', new ParseUUIDPipe()) userId: string,
     @Body() dto: UpdateTeamMemberDto,
   ) {
     return this.teamsService.updateMemberRole(workspaceId, teamId, userId, dto);
@@ -111,9 +118,9 @@ export class TeamsController {
   @UseGuards(WorkspaceAccessGuard, TeamAccessGuard)
   @WorkspaceRoles(WorkspaceRole.OWNER, WorkspaceRole.ADMIN)
   removeMember(
-    @Param('workspaceId') workspaceId: string,
-    @Param('teamId') teamId: string,
-    @Param('userId') userId: string,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+    @Param('teamId', new ParseUUIDPipe()) teamId: string,
+    @Param('userId', new ParseUUIDPipe()) userId: string,
   ) {
     return this.teamsService.removeMember(workspaceId, teamId, userId);
   }

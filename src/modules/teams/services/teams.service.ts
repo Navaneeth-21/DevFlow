@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 
 import { PrismaService } from '../../../database/prisma/prisma.service.js';
+import { PaginationDto } from '../../../common/dto/pagination.dto.js';
 
 import { CreateTeamDto } from '../dto/create-team.dto.js';
 import { UpdateTeamDto } from '../dto/update-team.dto.js';
@@ -72,31 +73,45 @@ export class TeamsService {
     };
   }
 
-  async findAll(workspaceId: string) {
-    const teams = await this.prisma.team.findMany({
-      where: {
-        workspaceId,
-      },
-      select: {
-        id: true,
-        workspaceId: true,
-        name: true,
-        description: true,
-        createdAt: true,
-        updatedAt: true,
-        _count: {
-          select: {
-            members: true,
+  async findAll(workspaceId: string, query: PaginationDto) {
+    const skip = (query.page - 1) * query.limit;
+    const where = { workspaceId };
+
+    const [teams, total] = await this.prisma.$transaction([
+      this.prisma.team.findMany({
+        where,
+        skip,
+        take: query.limit,
+        select: {
+          id: true,
+          workspaceId: true,
+          name: true,
+          description: true,
+          createdAt: true,
+          updatedAt: true,
+          _count: {
+            select: {
+              members: true,
+            },
           },
         },
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-    });
+        orderBy: {
+          createdAt: 'desc',
+        },
+      }),
+      this.prisma.team.count({ where }),
+    ]);
 
     return {
       teams,
+      pagination: {
+        page: query.page,
+        limit: query.limit,
+        total,
+        totalPages: Math.ceil(total / query.limit),
+        hasNextPage: query.page * query.limit < total,
+        hasPreviousPage: query.page > 1,
+      },
     };
   }
 
@@ -225,7 +240,7 @@ export class TeamsService {
     };
   }
 
-  async findMembers(workspaceId: string, teamId: string) {
+  async findMembers(workspaceId: string, teamId: string, query: PaginationDto) {
     const team = await this.prisma.team.findFirst({
       where: {
         id: teamId,
@@ -240,31 +255,45 @@ export class TeamsService {
       throw new NotFoundException('Team not found');
     }
 
-    const members = await this.prisma.teamMember.findMany({
-      where: {
-        teamId,
-      },
-      select: {
-        role: true,
-        joinedAt: true,
-        user: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-            avatarUrl: true,
-            isActive: true,
+    const skip = (query.page - 1) * query.limit;
+    const where = { teamId };
+
+    const [members, total] = await this.prisma.$transaction([
+      this.prisma.teamMember.findMany({
+        where,
+        skip,
+        take: query.limit,
+        select: {
+          role: true,
+          joinedAt: true,
+          user: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+              avatarUrl: true,
+              isActive: true,
+            },
           },
         },
-      },
-      orderBy: {
-        joinedAt: 'asc',
-      },
-    });
+        orderBy: {
+          joinedAt: 'asc',
+        },
+      }),
+      this.prisma.teamMember.count({ where }),
+    ]);
 
     return {
       members,
+      pagination: {
+        page: query.page,
+        limit: query.limit,
+        total,
+        totalPages: Math.ceil(total / query.limit),
+        hasNextPage: query.page * query.limit < total,
+        hasPreviousPage: query.page > 1,
+      },
     };
   }
 

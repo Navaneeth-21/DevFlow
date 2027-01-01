@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   CanActivate,
   ExecutionContext,
   ForbiddenException,
@@ -13,6 +14,9 @@ import { WorkspaceRole } from '../../../../generated/prisma/client.js';
 import { WORKSPACE_ROLES_KEY } from '../decorators/workspace-roles.decorator.js';
 
 import { AuthenticatedUser } from '../../auth/interfaces/authenticated-user.interface.js';
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 interface WorkspaceRequest {
   user: AuthenticatedUser;
@@ -46,6 +50,10 @@ export class WorkspaceAccessGuard implements CanActivate {
 
     if (!workspaceId) {
       throw new NotFoundException('Workspace ID is required');
+    }
+
+    if (!UUID_REGEX.test(workspaceId)) {
+      throw new BadRequestException('Invalid workspace ID');
     }
 
     const membership = await this.prisma.workspaceMember.findUnique({

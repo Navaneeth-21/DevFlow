@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   UseGuards,
@@ -43,7 +44,7 @@ export class WorkspacesController {
 
   @Get(':workspaceId')
   @UseGuards(WorkspaceAccessGuard)
-  findOne(@Param('workspaceId') workspaceId: string) {
+  findOne(@Param('workspaceId', new ParseUUIDPipe()) workspaceId: string) {
     return this.workspacesService.findOne(workspaceId);
   }
 
@@ -51,7 +52,7 @@ export class WorkspacesController {
   @UseGuards(WorkspaceAccessGuard)
   @WorkspaceRoles(WorkspaceRole.OWNER, WorkspaceRole.ADMIN)
   update(
-    @Param('workspaceId') workspaceId: string,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
     @Body() dto: UpdateWorkspaceDto,
   ) {
     return this.workspacesService.update(workspaceId, dto);
@@ -60,14 +61,16 @@ export class WorkspacesController {
   @Delete(':workspaceId')
   @UseGuards(WorkspaceAccessGuard)
   @WorkspaceRoles(WorkspaceRole.OWNER)
-  remove(@Param('workspaceId') workspaceId: string) {
+  remove(@Param('workspaceId', new ParseUUIDPipe()) workspaceId: string) {
     return this.workspacesService.remove(workspaceId);
   }
 
   @Post(':workspaceId/invitations')
   @UseGuards(WorkspaceAccessGuard)
   @WorkspaceRoles(WorkspaceRole.OWNER, WorkspaceRole.ADMIN)
-  invitePlaceholder(@Param('workspaceId') workspaceId: string) {
+  invitePlaceholder(
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+  ) {
     return this.workspacesService.invitePlaceholder(workspaceId);
   }
 }
